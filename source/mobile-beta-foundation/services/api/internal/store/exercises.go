@@ -40,9 +40,16 @@ const (
 
 // CodeKinds is the fixed vocabulary of dictionaries, in the order the
 // dictionary endpoint returns them.
+//
+// CodeTrainingGoal joined them with the profile domain. It is the one kind that
+// is product vocabulary rather than imported content — migration 0006 seeds it
+// — but it lives in the same table and is served by the same endpoint, because
+// a client that builds the goal screen from a hard-coded list is exactly the
+// drift the dictionary exists to prevent.
 var CodeKinds = []string{
 	CodeSport, CodeSection, CodeCategory, CodeMovementPattern, CodeEquipment,
 	CodeMuscle, CodeJoint, CodeGoalTag, CodeDifficulty, CodeLaterality,
+	CodeTrainingGoal,
 }
 
 // IsCodeKind reports whether kind is one of the ten dictionaries.

@@ -36,6 +36,15 @@ func Run(t *testing.T, newStore Factory) {
 	t.Run("WorkoutListingIsScopedFilteredAndPaged", func(t *testing.T) { testWorkoutListing(t, newStore) })
 	t.Run("ProgressAggregatesAreScoped", func(t *testing.T) { testProgressAggregates(t, newStore) })
 
+	// Домен «Профиль и цели».
+	t.Run("ProfilePatchKeepsWhatItOmits", func(t *testing.T) { testProfilePatchKeepsWhatItOmits(t, newStore) })
+	t.Run("ProfileRejectsImpossibleValues", func(t *testing.T) { testProfileRejectsImpossibleValues(t, newStore) })
+	t.Run("ProfileIsUserScoped", func(t *testing.T) { testProfileIsUserScoped(t, newStore) })
+	t.Run("GoalKeepsHistory", func(t *testing.T) { testGoalKeepsHistory(t, newStore) })
+	t.Run("UnknownCodesAreRefused", func(t *testing.T) { testUnknownCodesAreRefused(t, newStore) })
+	t.Run("SportsKeepTheirOrder", func(t *testing.T) { testSportsKeepTheirOrder(t, newStore) })
+	t.Run("RestrictionIsClosedNotDeleted", func(t *testing.T) { testRestrictionIsClosedNotDeleted(t, newStore) })
+
 	// Correcting and removing a logged set, and naming a workout afterwards.
 	t.Run("SetCorrectionIsIdempotent", func(t *testing.T) { testSetCorrectionIsIdempotent(t, newStore) })
 	t.Run("ConcurrentCorrectionAppliesOnce", func(t *testing.T) { testConcurrentCorrectionAppliesOnce(t, newStore) })

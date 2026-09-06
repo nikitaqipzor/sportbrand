@@ -341,6 +341,58 @@ type Store interface {
 	// sort_order, code), so the client builds its filters from the same
 	// vocabulary the records are coded with.
 	ExerciseCodes(ctx context.Context) ([]ExerciseCode, error)
+	// The profile domain. Every method takes the owner as an explicit argument
+	// and there is deliberately no method that resolves a profile, a goal, a
+	// sport or a restriction by identifier alone: the only address a person's
+	// profile has is their own user ID, taken from the access token.
+	//
+	// These are the most sensitive rows in the product. Nothing here is logged,
+	// nothing here is counted in a metric, and every row is deleted with the
+	// account by the ON DELETE CASCADE that migration 0006 declares.
+
+	// Profile returns the caller's profile card, or ErrNotFound when the
+	// onboarding has never written one. It is never another user's.
+	Profile(ctx context.Context, userID string) (Profile, error)
+	// UpdateProfile applies a partial update and returns the stored result,
+	// creating the row on first use. Fields the patch does not mention keep the
+	// value they had; a value outside the domain bounds is ErrInvalidValue and
+	// nothing is written.
+	UpdateProfile(ctx context.Context, userID string, patch ProfilePatch) (Profile, error)
+
+	// SetUserGoal makes code the caller's main goal, closing the goal in force
+	// and opening a new period. Asking for the goal that already holds is an
+	// accepted no-op that reports changed=false and writes no second history
+	// row — a client retrying a request whose answer it never saw must not
+	// pepper the history with duplicates. A code that is not in the
+	// training_goal dictionary is ErrUnknownCode.
+	SetUserGoal(ctx context.Context, userID, code string, at time.Time) (goal Goal, changed bool, err error)
+	// CurrentUserGoal returns the goal in force, or ErrNotFound when the
+	// onboarding never set one.
+	CurrentUserGoal(ctx context.Context, userID string) (Goal, error)
+	// UserGoalHistory returns every period, newest first. It is what lets a
+	// progress screen say when the athlete changed their mind.
+	UserGoalHistory(ctx context.Context, userID string, limit int) ([]Goal, error)
+
+	// UserSports returns the caller's sports in priority order.
+	UserSports(ctx context.Context, userID string) ([]UserSport, error)
+	// ReplaceUserSports sets the whole list at once, which is what the screen
+	// edits: a list with an order is not a set of independent rows. A code that
+	// is not in the `sport` dictionary is ErrUnknownCode and nothing is
+	// written.
+	ReplaceUserSports(ctx context.Context, userID string, sports []UserSport, at time.Time) ([]UserSport, error)
+
+	// UserRestrictions returns every restriction the caller recorded, closed
+	// ones included, newest first.
+	UserRestrictions(ctx context.Context, userID string) ([]UserRestriction, error)
+	// AddUserRestriction records one. A body code that is in neither the
+	// `muscle` nor the `joint` dictionary is ErrUnknownCode.
+	AddUserRestriction(ctx context.Context, in UserRestriction) (UserRestriction, error)
+	// UpdateUserRestriction changes or closes one of the caller's own
+	// restrictions. A restriction belonging to somebody else is ErrNotFound,
+	// byte-identical to one that never existed. Closing never deletes: the row
+	// stays in the history with ResolvedAt set.
+	UpdateUserRestriction(ctx context.Context, in RestrictionPatch) (UserRestriction, error)
+
 	// SeedExercises applies one import file atomically: either the whole file
 	// lands or none of it does.
 	//

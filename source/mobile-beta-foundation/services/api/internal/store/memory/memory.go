@@ -44,6 +44,14 @@ type Store struct {
 	setsByMutKey map[mutationKey]string      // unique index (user_id, client_mutation_id)
 	setOrder     []string
 
+	// Домен профиля и целей. Цели, виды спорта и ограничения хранятся
+	// списками, а не картами: у них есть история и порядок, а перезапись
+	// последней записи стёрла бы то, когда человек сменил цель.
+	profiles     map[string]store.Profile
+	goals        []store.Goal
+	sports       []store.UserSport
+	restrictions map[string]store.UserRestriction
+
 	// The exercise catalogue. It belongs to nobody: shared content, keyed by
 	// the immutable identifier the phone already sends inside clientMutationId.
 	exercises       map[string]store.Exercise
@@ -72,6 +80,8 @@ func New() *Store {
 		mutations:     map[mutationKey]mutationRecord{},
 		exercises:     map[string]store.Exercise{},
 		exerciseCodes: map[store.CodeKey]store.ExerciseCode{},
+		profiles:      map[string]store.Profile{},
+		restrictions:  map[string]store.UserRestriction{},
 		now:           time.Now,
 	}
 }
