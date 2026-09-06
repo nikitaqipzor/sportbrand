@@ -135,6 +135,38 @@ for (const { file, pattern, what } of fabricated) {
   check(!pattern.test(read(file)), `${file} must not render ${what}`);
 }
 
+// 8. Нативные пакеты совпадают с версиями, которые ожидает Expo SDK.
+//
+// `pnpm add expo-crypto` ставит последнюю опубликованную версию, а не
+// совместимую с SDK: так в проект попали expo-crypto 57 и expo-system-ui 57
+// при SDK 54, который ждёт 15 и 6. Расхождение видно только на устройстве —
+// приложение просто не поднимается, — а прогон на эмуляторе стоит двадцати
+// минут. Проверка стоит миллисекунды.
+// pnpm кладёт expo в node_modules самого пакета, а не в корень воркспейса.
+const bundledPath = [
+  "apps/mobile/node_modules/expo/bundledNativeModules.json",
+  "node_modules/expo/bundledNativeModules.json"
+].find((candidate) => existsSync(path(candidate)));
+
+if (bundledPath) {
+  const bundled = JSON.parse(read(bundledPath));
+  const mobileManifest = readJson("apps/mobile/package.json");
+  const satisfiesRange = (declared, expected) => {
+    // Сравниваем мажорные версии: точное разрешение диапазонов здесь избыточно,
+    // а именно мажорный разрыв ломает нативный модуль.
+    const major = (value) => value.replace(/^[~^]/, "").split(".")[0];
+    return major(declared) === major(expected);
+  };
+  for (const [name, declared] of Object.entries(mobileManifest.dependencies ?? {})) {
+    const expected = bundled[name];
+    if (typeof expected !== "string" || typeof declared !== "string") continue;
+    check(
+      satisfiesRange(declared, expected),
+      `apps/mobile depends on ${name}@${declared} but the Expo SDK expects ${expected}`
+    );
+  }
+}
+
 if (failures.length > 0) {
   for (const failure of failures) console.error(`FAIL ${failure}`);
   throw new Error(`Foundation verification failed: ${failures.length} problem(s).`);
