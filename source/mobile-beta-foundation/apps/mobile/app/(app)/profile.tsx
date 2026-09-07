@@ -213,10 +213,25 @@ export default function ProfileScreen() {
       </View>
 
       <View style={styles.card}>
-        <Text style={styles.kicker}>ПОКА НЕДОСТУПНО</Text>
+        <Text style={styles.kicker}>РАЗДЕЛЫ</Text>
+        <Pressable
+          testID="profile-open-nutrition"
+          accessibilityRole="button"
+          style={styles.secondary}
+          onPress={() => router.push("/nutrition")}
+        >
+          <Text style={styles.secondaryText}>Питание</Text>
+        </Pressable>
+        <Pressable
+          testID="profile-open-devices"
+          accessibilityRole="button"
+          style={styles.secondary}
+          onPress={() => router.push("/devices")}
+        >
+          <Text style={styles.secondaryText}>Устройства</Text>
+        </Pressable>
         <Text testID="profile-pending-sections" style={styles.muted}>
-          Питание, устройства и подписка появятся вместе с соответствующими
-          разделами.
+          Подписки нет: приложение ничего не продаёт и платежей не принимает.
         </Text>
       </View>
 
