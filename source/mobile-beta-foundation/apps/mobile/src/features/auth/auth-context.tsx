@@ -1,4 +1,4 @@
-import type { ApiError, AuthClient, Credentials, Session } from "@athletica/api-client";
+import type { ApiError, ApiResult, AuthClient, Credentials, Session } from "@athletica/api-client";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import { getCrashReporter } from "../../platform/diagnostics/runtime.ts";
@@ -23,6 +23,11 @@ export type AuthContextValue = AuthState & {
   signIn: (credentials: Credentials) => Promise<boolean>;
   signUp: (credentials: Credentials) => Promise<boolean>;
   signOut: () => Promise<void>;
+  /**
+   * Удалить аккаунт. Сессию закрывает сам клиент контракта при успехе, поэтому
+   * экрану остаётся только показать ошибку, если она была.
+   */
+  deleteAccount: (password: string) => Promise<ApiResult<void>>;
   clearError: () => void;
 };
 
@@ -106,6 +111,7 @@ export function AuthProvider({ children, client }: { children: ReactNode; client
       signOut: async () => {
         await authClient.signOut("user");
       },
+      deleteAccount: (password) => authClient.deleteAccount(password),
       clearError: () => setState((prev) => ({ ...prev, error: null }))
     }),
     [state, run, authClient]

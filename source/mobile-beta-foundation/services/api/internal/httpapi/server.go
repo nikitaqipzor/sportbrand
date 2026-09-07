@@ -134,6 +134,9 @@ func (s *Server) routes() http.Handler {
 	register("POST "+base+"/auth/logout-all", s.authenticated(s.handleLogoutAll))
 
 	register("GET "+base+"/auth/me", s.authenticated(s.handleMe))
+	// Удаление аккаунта. Требование Google Play — и единственная необратимая
+	// операция в продукте, поэтому она спрашивает пароль заново.
+	register("DELETE "+base+"/account", s.authenticated(s.handleDeleteAccount))
 	register("POST "+base+"/workouts", s.authenticated(s.handleCreateWorkout))
 	register("GET "+base+"/workouts", s.authenticated(s.handleListWorkouts))
 	register("GET "+base+"/workouts/{workoutId}", s.authenticated(s.handleGetWorkout))

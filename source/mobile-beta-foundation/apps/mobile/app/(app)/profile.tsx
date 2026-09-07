@@ -1,8 +1,15 @@
+import { describeApiError } from "@athletica/api-client";
 import { useRouter } from "expo-router";
 import { useEffect, useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 
 import { readApiConfig } from "../../src/config/env.ts";
+import {
+  checkDeleteForm,
+  CONFIRMATION_WORD,
+  describeDeleteFailure,
+  WHAT_DISAPPEARS
+} from "../../src/features/account/delete-account.ts";
 import { useAuth } from "../../src/features/auth/auth-context.tsx";
 import { orDash, SEX_LABELS, type SexAnswer } from "../../src/features/profile/basics-form.ts";
 import { useCodes, useGoal, useProfile, useRestrictions, useSports } from "../../src/features/profile/use-profile.ts";
@@ -14,7 +21,7 @@ import { getCrashReporter } from "../../src/platform/diagnostics/runtime.ts";
 const api = readApiConfig();
 
 export default function ProfileScreen() {
-  const { session, signOut } = useAuth();
+  const { session, signOut, deleteAccount } = useAuth();
   const router = useRouter();
   const sync = useSyncStatus();
   const { profile } = useProfile();
@@ -24,6 +31,11 @@ export default function ProfileScreen() {
   const goalCodes = useCodes("training_goal");
   const sportCodes = useCodes("sport");
   const [confirmSignOut, setConfirmSignOut] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteWord, setDeleteWord] = useState("");
+  const [deletePassword, setDeletePassword] = useState("");
+  const [deleteProblem, setDeleteProblem] = useState<string | null>(null);
+  const [deletePending, setDeletePending] = useState(false);
   const [crashes, setCrashes] = useState<CrashRecord[]>([]);
 
   useEffect(() => {
@@ -226,6 +238,115 @@ export default function ProfileScreen() {
         <Text style={styles.secondaryText}>Выйти из аккаунта</Text>
       </Pressable>
 
+      {/* Удаление аккаунта. Единственная необратимая операция в продукте,
+          поэтому она не прячется за галочкой и не описывается словами «все
+          данные»: экран перечисляет, что именно исчезнет, и просит подтвердить
+          двумя разными способами — словом и паролем. */}
+      <View style={styles.card}>
+        <Text style={styles.kicker}>УДАЛЕНИЕ АККАУНТА</Text>
+        {!deleting ? (
+          <>
+            <Text testID="profile-delete-intro" style={styles.muted}>
+              Удаление немедленное и необратимое. Восстановить данные будет нельзя — резервных копий,
+              из которых их можно достать, у нас нет.
+            </Text>
+            <Pressable
+              testID="profile-delete-open"
+              accessibilityRole="button"
+              style={styles.secondary}
+              onPress={() => setDeleting(true)}
+            >
+              <Text style={styles.dangerText}>Удалить аккаунт</Text>
+            </Pressable>
+          </>
+        ) : (
+          <>
+            <Text style={styles.label}>Что исчезнет</Text>
+            {WHAT_DISAPPEARS.map((item) => (
+              <Text key={item} testID={`profile-delete-item-${item.length}`} style={styles.muted}>
+                • {item}
+              </Text>
+            ))}
+            <Text testID="profile-delete-email-note" style={styles.muted}>
+              Адрес {email} освободится: при желании вы сможете завести аккаунт заново, но уже пустой.
+            </Text>
+
+            <Text style={styles.label}>Наберите {CONFIRMATION_WORD}</Text>
+            <TextInput
+              testID="profile-delete-word"
+              style={styles.input}
+              value={deleteWord}
+              onChangeText={setDeleteWord}
+              autoCapitalize="characters"
+              autoCorrect={false}
+              accessibilityLabel={`Слово подтверждения ${CONFIRMATION_WORD}`}
+            />
+
+            <Text style={styles.label}>Пароль</Text>
+            <TextInput
+              testID="profile-delete-password"
+              style={styles.input}
+              value={deletePassword}
+              onChangeText={setDeletePassword}
+              secureTextEntry
+              autoCapitalize="none"
+              autoCorrect={false}
+              accessibilityLabel="Пароль для подтверждения удаления"
+            />
+
+            {deleteProblem ? (
+              <Text testID="profile-delete-problem" style={styles.warn}>
+                {deleteProblem}
+              </Text>
+            ) : null}
+
+            <Pressable
+              testID="profile-delete-confirm"
+              accessibilityRole="button"
+              disabled={deletePending}
+              style={styles.secondary}
+              onPress={() => {
+                const ready = checkDeleteForm({ word: deleteWord, password: deletePassword });
+                if (!ready.ready) {
+                  setDeleteProblem(ready.reason);
+                  return;
+                }
+                setDeleteProblem(null);
+                setDeletePending(true);
+                void deleteAccount(deletePassword).then((result) => {
+                  setDeletePending(false);
+                  if (result.ok) {
+                    // Сессия закрывается внутри клиента: гейт авторизации
+                    // сам уведёт на экран входа.
+                    return;
+                  }
+                  const status = result.error.kind === "client" ? result.error.status : undefined;
+                  setDeleteProblem(describeDeleteFailure(status, describeApiError(result.error)));
+                });
+              }}
+            >
+              <Text style={styles.dangerText}>
+                {deletePending ? "Удаляем…" : "Удалить аккаунт навсегда"}
+              </Text>
+            </Pressable>
+
+            <Pressable
+              testID="profile-delete-cancel"
+              accessibilityRole="button"
+              style={styles.secondary}
+              onPress={() => {
+                setDeleting(false);
+                setDeleteWord("");
+                setDeletePassword("");
+                setDeleteProblem(null);
+              }}
+            >
+              <Text style={styles.secondaryText}>Не удалять</Text>
+            </Pressable>
+          </>
+        )}
+      </View>
+
       <Pressable
         testID="profile-home"
         accessibilityRole="button"
@@ -266,5 +387,16 @@ const styles = StyleSheet.create({
   action: { minHeight: 52, alignItems: "center", justifyContent: "center", borderRadius: 16, backgroundColor: "#151918" },
   actionText: { color: "#fff", fontWeight: "700" },
   secondary: { minHeight: 48, alignItems: "center", justifyContent: "center", borderRadius: 16 },
-  secondaryText: { fontWeight: "700", color: "#59615D" }
+  secondaryText: { fontWeight: "700", color: "#59615D" },
+  dangerText: { fontWeight: "700", color: "#C64B2C" },
+  label: { fontSize: 13, fontWeight: "700", color: "#3A423E" },
+  input: {
+    minHeight: 48,
+    paddingHorizontal: 14,
+    borderRadius: 14,
+    borderWidth: 2,
+    borderColor: "#fff",
+    backgroundColor: "#fff",
+    color: "#151918"
+  }
 });

@@ -70,6 +70,13 @@ func Run(t *testing.T, newStore Factory) {
 	t.Run("SportSessionsFilterByDateAndSport", func(t *testing.T) { testSportSessionsFilterByDateAndSport(t, newStore) })
 	t.Run("ShotAccuracyIsDerived", func(t *testing.T) { testShotAccuracyIsDerived(t, newStore) })
 
+	// Удаление аккаунта. Самая важная группа: она читает каждый домен после
+	// удаления, потому что «функция вернула nil» ничего не доказывает.
+	t.Run("AccountDeletionLeavesNothing", func(t *testing.T) { testAccountDeletionLeavesNothing(t, newStore) })
+	t.Run("AccountDeletionSparesEverybodyElse", func(t *testing.T) { testAccountDeletionSparesEverybodyElse(t, newStore) })
+	t.Run("DeletedEmailCanRegisterAgain", func(t *testing.T) { testDeletedEmailCanRegisterAgain(t, newStore) })
+	t.Run("DeletingTwiceIsHonest", func(t *testing.T) { testDeletingTwiceIsHonest(t, newStore) })
+
 	// Correcting and removing a logged set, and naming a workout afterwards.
 	t.Run("SetCorrectionIsIdempotent", func(t *testing.T) { testSetCorrectionIsIdempotent(t, newStore) })
 	t.Run("ConcurrentCorrectionAppliesOnce", func(t *testing.T) { testConcurrentCorrectionAppliesOnce(t, newStore) })

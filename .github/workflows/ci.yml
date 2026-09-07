@@ -289,8 +289,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Контракт разбирается и содержит идемпотентную запись подхода
-        run: |
-          npx --yes js-yaml@4 source/mobile-beta-foundation/services/api/api/openapi.yaml > /dev/null
-          grep -q 'clientMutationId' source/mobile-beta-foundation/services/api/api/openapi.yaml
-          grep -q '/workouts/{workoutId}/sets' source/mobile-beta-foundation/services/api/api/openapi.yaml
+      - name: Контракт разбирается, ссылки разрешаются, обязательное на месте
+        # Раньше здесь было три grep'а. Они проверяли, что нужные строки есть в
+        # файле, но не то, что контракт работает: две ссылки на несуществующие
+        # схемы прожили несколько версий и упали бы у первого, кто попробовал
+        # сгенерировать по ним клиент.
+        run: node source/mobile-beta-foundation/scripts/verify-contract.mjs

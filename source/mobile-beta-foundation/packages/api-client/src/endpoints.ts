@@ -48,6 +48,15 @@ import type {
 
 export type ApiClientOptions = HttpClientOptions;
 
+/**
+ * Слово, которым подтверждается удаление аккаунта.
+ *
+ * Оно часть контракта, а не текст кнопки: если приложение и сервер начнут
+ * ждать разные слова, удаление молча перестанет работать. Экран показывает
+ * именно эту строку.
+ */
+export const DELETE_ACCOUNT_CONFIRMATION = "УДАЛИТЬ";
+
 const bearer = (accessToken: string): Record<string, string> => ({ authorization: `Bearer ${accessToken}` });
 
 const isObject = (value: unknown): value is Record<string, unknown> =>
@@ -84,6 +93,11 @@ export type ApiClient = {
   logSet: (accessToken: string, workoutId: string, input: WorkoutSetInput) => Promise<ApiResult<LogSetOutcome>>;
   listSets: (accessToken: string, workoutId: string) => Promise<ApiResult<WorkoutSet[]>>;
   logout: (refreshToken: string, allSessions?: boolean) => Promise<ApiResult<void>>;
+  /**
+   * Удалить аккаунт и всё, что в нём. Пароль обязателен: токена доступа для
+   * уничтожения мало.
+   */
+  deleteAccount: (accessToken: string, password: string) => Promise<ApiResult<void>>;
   logoutAll: (accessToken: string) => Promise<ApiResult<void>>;
   listWorkouts: (accessToken: string, query?: WorkoutListQuery) => Promise<ApiResult<WorkoutPage>>;
   getWorkout: (accessToken: string, workoutId: string) => Promise<ApiResult<WorkoutDetail>>;
@@ -276,6 +290,19 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
     // Выход намеренно не требует access-токена: выходящий клиент вполне может
     // держать протухший. Сервер отвечает 204 на любой вход, поэтому неизвестный
     // и живой токен неотличимы — эндпоинт не работает оракулом.
+    // Не ретраится: повтор после обрыва пришёлся бы на уже несуществующий
+    // аккаунт и вернул бы 401, который клиенту не о чем рассказывать.
+    deleteAccount: async (accessToken, password) => {
+      const result = await http.request({
+        method: "DELETE",
+        path: "/account",
+        body: { password, confirm: DELETE_ACCOUNT_CONFIRMATION },
+        headers: bearer(accessToken),
+        retry: false
+      });
+      return result.ok ? ok(undefined) : fail(result.error);
+    },
+
     logout: async (refreshToken, allSessions = false) => {
       const result = await http.request({
         method: "POST",

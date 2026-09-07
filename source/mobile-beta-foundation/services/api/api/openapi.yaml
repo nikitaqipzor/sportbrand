@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Athletica AI API
-  version: 0.10.0
+  version: 0.11.0
   description: |
     Phase 1 surface of the Athletica AI backend: liveness, authentication with
     logout and token revocation, the idempotent workout-set write, the workout
@@ -1468,6 +1468,51 @@ paths:
               schema: { $ref: '#/components/schemas/SportTotals' }
         '401': { $ref: '#/components/responses/Unauthorized' }
 
+  /account:
+    delete:
+      tags: [auth]
+      summary: Delete the account and everything in it
+      description: |
+        The in-app deletion Google Play requires — and, more to the point, the
+        deletion a person is entitled to. There is no "deleted" flag anywhere
+        in the schema: every table carrying a user id cascades from `users`, so
+        one statement erases the training log, the profile, the goals, the
+        injuries, the check-ins, the plan and the sessions outside the gym. The
+        conformance suite re-reads every domain afterwards to prove it.
+
+        The password is required in addition to the access token. A token is
+        enough to read and to write, but not to destroy: a phone left unlocked
+        on a bench must not be able to wipe somebody's history. A wrong
+        password answers 401 and deletes nothing.
+
+        `confirm` must be the exact word `УДАЛИТЬ`. It is in the contract so
+        the phrase cannot drift between the app and the server.
+
+        The e-mail becomes free again: deletion is deletion, not a ban.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [password, confirm]
+              properties:
+                password: { type: string }
+                confirm: { type: string, enum: ["УДАЛИТЬ"] }
+      responses:
+        '204': { description: The account and all of its data are gone }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403':
+          description: |
+            The password is wrong. Deliberately 403 rather than 401: the token
+            is fine, the action is refused. A client reads 401 as "the token
+            expired" and ends the session — which would log somebody out for
+            mistyping their password in a delete dialog.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+
 components:
   securitySchemes:
     bearerAuth:
@@ -1522,6 +1567,14 @@ components:
       description: |
         The exercise does not exist, or is not published. The two cases are
         indistinguishable by design, so a draft record never leaks.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    NotFound:
+      description: |
+        The row does not exist, or belongs to somebody else. The two cases are
+        deliberately indistinguishable: guessing an identifier must not reveal
+        that it exists.
       content:
         application/json:
           schema: { $ref: '#/components/schemas/Error' }
@@ -1970,6 +2023,15 @@ components:
         active: { type: boolean }
         createdAt: { type: string, format: date-time }
         resolvedAt: { type: [string, 'null'], format: date-time }
+
+    Restrictions:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          description: Every restriction the caller recorded, closed ones included.
+          items: { $ref: '#/components/schemas/Restriction' }
 
     RestrictionInput:
       type: object

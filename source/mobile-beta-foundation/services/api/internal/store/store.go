@@ -393,6 +393,19 @@ type Store interface {
 	// stays in the history with ResolvedAt set.
 	UpdateUserRestriction(ctx context.Context, in RestrictionPatch) (UserRestriction, error)
 
+	// DeleteAccount removes the person and everything that belongs to them.
+	//
+	// This is the deletion Google Play requires an app to offer in-app, and it
+	// is deliberately not a flag: an "is_deleted" column would leave the rows
+	// in place, and a person asking to be forgotten is not asking to be
+	// hidden. Every table carrying user_id cascades from users, so one delete
+	// is the whole erasure — and the conformance suite checks that by reading
+	// every domain afterwards.
+	//
+	// Deleting an account that does not exist is ErrNotFound: a second request
+	// must not silently report success it cannot vouch for.
+	DeleteAccount(ctx context.Context, userID string) error
+
 	// CreateSportSession records one session outside the gym.
 	//
 	// The client generates the identifier, so a repeat of a request whose

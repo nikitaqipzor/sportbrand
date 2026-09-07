@@ -98,7 +98,7 @@ export type {
 export { createHttpClient, DEFAULT_TIMEOUT_MS } from "./http.ts";
 
 export type { ApiClient, ApiClientOptions } from "./endpoints.ts";
-export { createApiClient } from "./endpoints.ts";
+export { createApiClient, DELETE_ACCOUNT_CONFIRMATION } from "./endpoints.ts";
 
 export type {
   AuthClient,

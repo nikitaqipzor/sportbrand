@@ -119,6 +119,11 @@ export type AuthClient = {
   logSportSession: (input: SportSessionInput) => Promise<ApiResult<{ session: SportSession; created: boolean }>>;
   sportSessions: (query?: SportSessionQuery) => Promise<ApiResult<SportSession[]>>;
   sportTotals: (query?: { from?: string; to?: string }) => Promise<ApiResult<SportTotals>>;
+  /**
+   * Удалить аккаунт. При успехе сессия закрывается здесь же: локальные данные
+   * не должны пережить аккаунт, которому они принадлежали.
+   */
+  deleteAccount: (password: string) => Promise<ApiResult<void>>;
 };
 
 const isUnauthorized = (error: ApiError): boolean => error.kind === "client" && error.status === 401;
@@ -279,6 +284,16 @@ export function createAuthClient(options: AuthClientOptions): AuthClient {
     week: (date) => authorized((token) => api.week(token, date)),
     logSportSession: (input) => authorized((token) => api.logSportSession(token, input)),
     sportSessions: (query) => authorized((token) => api.sportSessions(token, query)),
-    sportTotals: (query) => authorized((token) => api.sportTotals(token, query))
+    sportTotals: (query) => authorized((token) => api.sportTotals(token, query)),
+    deleteAccount: async (password) => {
+      const result = await authorized((token) => api.deleteAccount(token, password));
+      if (result.ok) {
+        // Аккаунта больше нет, значит и сессии быть не должно. Выход отсюда,
+        // а не с экрана: подписчики обязаны узнать об этом одинаково, кто бы
+        // ни вызвал удаление.
+        await signOut("user");
+      }
+      return result;
+    }
   };
 }

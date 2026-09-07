@@ -117,6 +117,28 @@ func (s *Service) Login(ctx context.Context, email, password string) (store.User
 	return user, tokens, nil
 }
 
+// DeleteAccount erases the person after re-checking their password.
+//
+// The password is asked for again on purpose. An access token is enough to read
+// and to write, but not to destroy: a phone left unlocked on a bench, or a
+// token lifted from a log, must not be able to wipe somebody's training
+// history. This is the one operation in the product that cannot be undone.
+//
+// A wrong password answers ErrInvalidCredentials and deletes nothing.
+func (s *Service) DeleteAccount(ctx context.Context, userID, password string) error {
+	user, err := s.store.UserByID(ctx, userID)
+	if err != nil {
+		return err
+	}
+	if !s.hasher.Verify(user.PasswordHash, password) {
+		return ErrInvalidCredentials
+	}
+	// Токены гасить отдельно не нужно: они уедут вместе с аккаунтом по
+	// каскаду. Отдельный вызов создал бы окно, в котором аккаунт уже без
+	// сессий, но ещё существует.
+	return s.store.DeleteAccount(ctx, userID)
+}
+
 // Refresh rotates a refresh token: the presented one is always revoked, and a
 // replay of an already-spent token invalidates the whole family.
 func (s *Service) Refresh(ctx context.Context, refreshToken string) (store.User, Tokens, error) {
