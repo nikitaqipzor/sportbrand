@@ -1,5 +1,5 @@
 import { useRouter } from "expo-router";
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 
 import { readApiConfig } from "../../src/config/env.ts";
 import { useAuth } from "../../src/features/auth/auth-context.tsx";
@@ -25,7 +25,9 @@ export default function TodayScreen() {
   const email = session?.user.email ?? "";
 
   return (
-    <View style={styles.screen}>
+    // Экран длиннее телефона: кнопок здесь тринадцать, и без прокрутки
+    // нижние просто недостижимы.
+    <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
       <Text style={styles.kicker}>СЕГОДНЯ</Text>
       <Text style={styles.title}>Добрый день</Text>
       <Text testID="today-user" style={styles.kicker}>
@@ -108,6 +110,15 @@ export default function TodayScreen() {
       ) : null}
 
       <Pressable
+        testID="today-open-coach"
+        accessibilityRole="button"
+        style={styles.secondary}
+        onPress={() => router.push("/coach")}
+      >
+        <Text style={styles.secondaryText}>Разбор</Text>
+      </Pressable>
+
+      <Pressable
         testID="today-open-nutrition"
         accessibilityRole="button"
         style={styles.secondary}
@@ -186,13 +197,13 @@ export default function TodayScreen() {
       <Text style={styles.kicker}>
         API · {api.environment.toUpperCase()} · {api.baseUrl}
       </Text>
-
-    </View>
+    </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, padding: 24, gap: 16, backgroundColor: "#FCFBF8" },
+  screen: { flex: 1, backgroundColor: "#FCFBF8" },
+  content: { padding: 24, gap: 16, paddingBottom: 48 },
   kicker: { fontSize: 12, fontWeight: "700", color: "#59615D" },
   title: { fontSize: 32, fontWeight: "800", color: "#151918" },
   card: { padding: 20, borderRadius: 24, backgroundColor: "#E5ECE9", gap: 4 },

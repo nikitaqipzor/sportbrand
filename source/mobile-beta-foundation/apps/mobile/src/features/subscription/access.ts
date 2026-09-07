@@ -29,6 +29,7 @@ export const INCLUDED: Section[] = [
   { key: "library", title: "Каталог упражнений", href: "/library" },
   { key: "sports", title: "Другие виды спорта", href: "/sports" },
   { key: "nutrition", title: "Питание", href: "/nutrition" },
+  { key: "coach", title: "Разбор", href: "/coach" },
   { key: "progress", title: "Прогресс", href: "/progress" },
   { key: "history", title: "История тренировок", href: "/history" },
   { key: "devices", title: "Устройства", href: "/devices" }
