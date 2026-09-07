@@ -403,3 +403,136 @@ test("отменённая тренировка забывается: её не�
 
   assert.equal(await registry.get(ALICE, "w-1"), null);
 });
+
+// --- Конец тренировки доезжает до сервера ----------------------------------
+//
+// Находка: приложение записывало подходы и показывало итоги, но НИКОГДА не
+// сообщало серверу, что тренировка закончилась. Она оставалась активной
+// навсегда, а «Сегодня» берёт последнюю ЗАВЕРШЁННУЮ сессию — значит подсказок
+// «было → станет» не появлялось ни разу, прогресс считал ноль доведённых до
+// конца, а в истории каждая тренировка вечно шла.
+
+/** Проводка «полного» офлайн-слоя: создание, запись и смена статуса. */
+function finishDeps({ statusReply = () => ({ ok: true, value: {} }) } = {}) {
+  const order = [];
+  const registry = createMemoryWorkoutRegistry(createWorkoutRegistryMemoryDb());
+  const sync = createOutboxSync({
+    store: createMemoryOutboxStore(),
+    registry,
+    createWorkout: async (workoutId, title) => {
+      order.push({ call: "create", workoutId, title });
+      return { ok: true, value: { id: workoutId } };
+    },
+    send: async (workoutId, input) => {
+      order.push({ call: "send", workoutId, mutationId: input.clientMutationId });
+      return created(input);
+    },
+    setStatus: async (workoutId, status) => {
+      order.push({ call: "status", workoutId, status });
+      return statusReply(workoutId, status);
+    },
+    now: at("2026-09-05T10:00:00.000Z")
+  });
+  const queue = createWorkoutOffline({
+    sync,
+    snapshots: createMemorySnapshotStore(),
+    registry,
+    now: at("2026-09-05T10:00:00.000Z")
+  });
+  return { sync, queue, order, registry };
+}
+
+test("завершение уходит на сервер — и строго после своих подходов", async () => {
+  const { sync, queue, order } = finishDeps();
+
+  let workout = await queue.start(ALICE, { workoutId: "w-1", title: "Присед", exerciseId: "back-squat" });
+  workout = (await queue.recordSet(ALICE, workout, { weightKg: 100, repetitions: 5, rir: 2 })).workout;
+  workout = (await queue.recordSet(ALICE, workout, { weightKg: 105, repetitions: 5, rir: 2 })).workout;
+  await queue.finish(ALICE, workout, "complete");
+
+  await sync.flush(ALICE);
+
+  assert.deepEqual(
+    order.map((entry) => entry.call),
+    ["create", "send", "send", "status"],
+    "статус, обогнавший свои подходы, закрыл бы тренировку раньше, чем в неё что-то записали"
+  );
+  assert.equal(order.at(-1).status, "completed");
+  assert.equal((await sync.list(ALICE)).length, 0, "очередь обязана опустеть");
+});
+
+test("отменённая тренировка тоже закрывается — если сервер о ней знает", async () => {
+  const { sync, queue, order } = finishDeps();
+
+  let workout = await queue.start(ALICE, { workoutId: "w-1", title: "Присед", exerciseId: "back-squat" });
+  workout = (await queue.recordSet(ALICE, workout, { weightKg: 100, repetitions: 5, rir: 2 })).workout;
+  // Первый подход уже уехал: тренировка на сервере есть.
+  await sync.flush(ALICE);
+  workout = (await queue.recordSet(ALICE, workout, { weightKg: 105, repetitions: 5, rir: 2 })).workout;
+  const result = await queue.finish(ALICE, workout, "cancel");
+
+  assert.equal(result.discarded, 1, "неотправленный подход отменённой тренировки снимается");
+  await sync.flush(ALICE);
+
+  assert.deepEqual(order.filter((entry) => entry.call === "status"), [
+    { call: "status", workoutId: "w-1", status: "cancelled" }
+  ]);
+});
+
+test("тренировку, которой сервер не видел, не создают ради того, чтобы закрыть", async () => {
+  // Пустышка вытеснила бы настоящую прошлую сессию из «последней завершённой»,
+  // и человек остался бы без подсказок «было → станет».
+  const { sync, queue, order } = finishDeps();
+
+  const workout = await queue.start(ALICE, { workoutId: "w-1", title: "Присед", exerciseId: "back-squat" });
+  await queue.finish(ALICE, workout, "complete");
+
+  await sync.flush(ALICE);
+
+  assert.deepEqual(order, [], "ни создания, ни статуса: закрывать нечего");
+  assert.equal((await sync.list(ALICE)).length, 0, "и в очереди эта мутация не остаётся висеть");
+});
+
+test("завершение переживает перезапуск и уходит один раз", async () => {
+  const { sync, queue, order } = finishDeps();
+
+  let workout = await queue.start(ALICE, { workoutId: "w-1", title: "Присед", exerciseId: "back-squat" });
+  workout = (await queue.recordSet(ALICE, workout, { weightKg: 100, repetitions: 5, rir: 2 })).workout;
+  await queue.finish(ALICE, workout, "complete");
+  // Тот же жест повторно: экран нажали дважды, приложение перезапустили.
+  await queue.finish(ALICE, workout, "complete");
+
+  await sync.flush(ALICE);
+
+  assert.equal(order.filter((entry) => entry.call === "status").length, 1);
+});
+
+test("отказ на статусе не крутится в очереди вечно", async () => {
+  // 409 на терминальном статусе от повтора валидным не станет.
+  const { sync, queue } = finishDeps({ statusReply: () => rejected(409, "invalid_transition") });
+
+  let workout = await queue.start(ALICE, { workoutId: "w-1", title: "Присед", exerciseId: "back-squat" });
+  workout = (await queue.recordSet(ALICE, workout, { weightKg: 100, repetitions: 5, rir: 2 })).workout;
+  await queue.finish(ALICE, workout, "complete");
+
+  await sync.flush(ALICE);
+  const queued = await sync.list(ALICE);
+
+  assert.equal(deadRecords(queued).length, 1);
+  assert.equal(pendingRecords(queued).length, 0);
+});
+
+test("нет сети — завершение ждёт в очереди, а не теряется", async () => {
+  const { sync, queue } = finishDeps({ statusReply: offline });
+
+  let workout = await queue.start(ALICE, { workoutId: "w-1", title: "Присед", exerciseId: "back-squat" });
+  workout = (await queue.recordSet(ALICE, workout, { weightKg: 100, repetitions: 5, rir: 2 })).workout;
+  await queue.finish(ALICE, workout, "complete");
+
+  const summary = await sync.flush(ALICE);
+  const queued = await sync.list(ALICE);
+
+  assert.equal(summary.reason, "retry");
+  assert.equal(pendingRecords(queued).length, 1);
+  assert.equal(pendingRecords(queued)[0].payload.kind, "set-status");
+});

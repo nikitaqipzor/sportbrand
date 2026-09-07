@@ -6,7 +6,7 @@ import type { OutboxRecord } from "../../platform/offline/outbox.ts";
 import type { SnapshotStore } from "../../platform/offline/snapshot-store.ts";
 import type { WorkoutRegistry } from "../../platform/offline/workout-registry.ts";
 import type { FlushSummary, OutboxSync, OutboxSyncStatus } from "../../platform/offline/sync.ts";
-import { deleteMutationId, editMutationId } from "../../platform/offline/mutations.ts";
+import { deleteMutationId, editMutationId, statusMutationId } from "../../platform/offline/mutations.ts";
 import { registerSessionCleanup, type SessionCleanupEvent } from "../auth/session-cleanup.ts";
 import {
   actOnWorkout,
@@ -139,8 +139,28 @@ export function createWorkoutOffline(deps: WorkoutOfflineDeps): WorkoutOffline {
       // неотправленные подходы. Завершённая, наоборот, обязана досинхронизироваться.
       const discarded =
         action === "cancel" ? await deps.sync.discardWorkout(userId, workout.workoutId) : 0;
-      // Отменённая тренировка не поедет на сервер — её незачем помнить.
-      if (action === "cancel") await deps.registry?.forget(userId, workout.workoutId);
+
+      // Конец тренировки обязан доехать до сервера, иначе она навсегда
+      // остаётся там активной: «Сегодня» берёт последнюю ЗАВЕРШЁННУЮ сессию,
+      // прогресс считает доведённые до конца, история их фильтрует.
+      //
+      // Мутация ставится в очередь после подходов, а очередь идёт по seq —
+      // завершение физически не может обогнать то, что завершает.
+      const status = transition.workout.status;
+      await deps.sync.enqueueMutation(
+        userId,
+        statusMutationId(workout.workoutId, status),
+        { kind: "set-status", workoutId: workout.workoutId, status },
+        now()
+      );
+
+      // Отменённую тренировку, которой сервер не видел, помнить незачем. Но
+      // если она там есть, реестр нужен ещё раз — по нему очередь поймёт, что
+      // закрывать есть что.
+      if (action === "cancel") {
+        const entry = await deps.registry?.get(userId, workout.workoutId);
+        if (!entry?.created) await deps.registry?.forget(userId, workout.workoutId);
+      }
       await deps.snapshots.clear(userId);
       return { ok: true, workout: transition.workout, discarded };
     },

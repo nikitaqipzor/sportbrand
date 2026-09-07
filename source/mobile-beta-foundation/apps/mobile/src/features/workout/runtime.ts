@@ -67,6 +67,8 @@ export function getWorkoutOffline(): WorkoutOffline {
       // Тренировка создаётся на сервере перед своими подходами; создание
       // идемпотентно по клиентскому id, поэтому повтор безопасен.
       createWorkout: (id, title) => auth.createWorkout({ id, title: title || undefined }),
+      // Конец тренировки: без этого сервер считает её идущей вечно.
+      setStatus: (workoutId, status) => auth.setWorkoutStatus(workoutId, status),
       registry
     }),
     snapshots: lazySnapshotStore<ActiveWorkout>(),

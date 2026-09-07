@@ -6,6 +6,7 @@ import {
   editMutationId,
   needsWorkout,
   patchPendingSet,
+  statusMutationId,
   workoutIdOf
 } from "../src/platform/offline/mutations.ts";
 
@@ -70,4 +71,18 @@ test("идентификатор правки детерминирован и р
   assert.equal(editMutationId("s-9", 1), editMutationId("s-9", 1));
   assert.notEqual(editMutationId("s-9", 1), editMutationId("s-9", 2));
   assert.notEqual(editMutationId("s-9", 1), deleteMutationId("s-9"));
+});
+
+test("идентификатор завершения детерминирован и различает завершение с отменой", () => {
+  // Приложение, закрытое сразу после «Завершить», при следующем запуске не
+  // должно поставить в очередь второе завершение той же тренировки.
+  assert.equal(statusMutationId("w-1", "completed"), "status:w-1:completed");
+  assert.notEqual(statusMutationId("w-1", "completed"), statusMutationId("w-1", "cancelled"));
+});
+
+test("смена статуса не создаёт тренировку", () => {
+  // Создать пустую тренировку ради того, чтобы её закрыть, — значит вытеснить
+  // настоящую прошлую сессию из «последней завершённой».
+  assert.equal(needsWorkout({ kind: "set-status", workoutId: "w-1", status: "completed" }), false);
+  assert.equal(workoutIdOf({ kind: "set-status", workoutId: "w-1", status: "completed" }), "w-1");
 });

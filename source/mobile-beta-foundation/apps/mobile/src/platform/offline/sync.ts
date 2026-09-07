@@ -3,6 +3,7 @@ import {
   type ApiError,
   type ApiResult,
   type LogSetOutcome,
+  type WorkoutStatus,
   type WorkoutSetInput as ApiSetInput
 } from "@athletica/api-client";
 import type { WorkoutSetInput } from "@athletica/domain";
@@ -47,6 +48,12 @@ export type DeleteSetSender = (
  */
 export type WorkoutCreator = (workoutId: string, title: string) => Promise<ApiResult<unknown>>;
 
+/**
+ * Смена статуса тренировки. Идемпотентна на сервере: просьба о статусе,
+ * который уже стоит, отвечает успехом, а не конфликтом.
+ */
+export type WorkoutStatusSender = (workoutId: string, status: WorkoutStatus) => Promise<ApiResult<unknown>>;
+
 export type OutboxSyncDeps = {
   store: OutboxStore<WorkoutMutation>;
   send: LogSetSender;
@@ -59,6 +66,12 @@ export type OutboxSyncDeps = {
    * молча теряла бы всё, что записано в начатой офлайн тренировке.
    */
   createWorkout?: WorkoutCreator;
+  /**
+   * Без него сервер никогда не узнаёт, что тренировка кончилась: она остаётся
+   * активной, «Сегодня» не находит последнюю завершённую сессию и не может
+   * ничего предложить.
+   */
+  setStatus?: WorkoutStatusSender;
   registry?: WorkoutRegistry;
   now?: () => Date;
   backoff?: (attempts: number) => number;
@@ -197,6 +210,7 @@ export function createOutboxSync(deps: OutboxSyncDeps): OutboxSync {
    * снимается. Различать их важно только для отчёта, не для решения.
    */
   async function dispatch(
+    userId: string,
     mutation: WorkoutMutation,
     mutationId: string
   ): Promise<ApiResult<{ outcome: string }>> {
@@ -209,6 +223,19 @@ export function createOutboxSync(deps: OutboxSyncDeps): OutboxSync {
       case "delete-set":
         if (!deps.deleteSet) return unsupported("delete-set");
         return deps.deleteSet(mutation.workoutId, mutation.setId, mutationId);
+      case "set-status": {
+        if (!deps.setStatus) return unsupported("set-status");
+        // Тренировки, которой сервер не видел, там нечего закрывать. Создать
+        // её ради статуса нельзя: «Сегодня» берёт ПОСЛЕДНЮЮ завершённую
+        // сессию, и пустышка вытеснила бы настоящую прошлую тренировку,
+        // оставив человека без подсказок «было → станет».
+        if (deps.registry) {
+          const entry = await deps.registry.get(userId, mutation.workoutId);
+          if (!entry?.created) return { ok: true, value: { outcome: "gone" } };
+        }
+        const result = await deps.setStatus(mutation.workoutId, mutation.status);
+        return result.ok ? { ok: true, value: { outcome: "updated" } } : result;
+      }
     }
   }
 
@@ -229,7 +256,7 @@ export function createOutboxSync(deps: OutboxSyncDeps): OutboxSync {
       // Тренировку нужно создать только перед записью подхода: правка и
       // удаление ссылаются на подход, который на сервере уже есть.
       const blocked = needsWorkout(mutation) ? await ensureWorkout(userId, workoutIdOf(mutation)) : null;
-      const result = blocked ?? (await dispatch(mutation, record.id));
+      const result = blocked ?? (await dispatch(userId, mutation, record.id));
 
       if (result.ok) {
         await deps.store.remove(userId, record.id);

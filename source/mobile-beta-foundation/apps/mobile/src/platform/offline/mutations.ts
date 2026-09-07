@@ -1,11 +1,13 @@
+import type { WorkoutStatus } from "@athletica/api-client";
 import type { WorkoutSetInput } from "@athletica/domain";
 
 /**
  * Виды мутаций тренировки, которые едут в очереди.
  *
- * Очередь несёт не «подходы», а изменения: запись, правку и удаление. Порядок
- * сохраняется по seq, поэтому правка физически не может уехать раньше своей
- * записи — она поставлена в очередь позже.
+ * Очередь несёт не «подходы», а изменения: запись, правку, удаление и конец
+ * тренировки. Порядок сохраняется по seq, поэтому правка физически не может
+ * уехать раньше своей записи — она поставлена в очередь позже. По той же
+ * причине завершение не обгоняет свои подходы.
  */
 export type WorkoutMutation =
   | { kind: "log-set"; workoutId: string; input: WorkoutSetInput }
@@ -16,7 +18,17 @@ export type WorkoutMutation =
       setId: string;
       patch: { weightKg: number; repetitions: number; rir: number };
     }
-  | { kind: "delete-set"; workoutId: string; setId: string };
+  | { kind: "delete-set"; workoutId: string; setId: string }
+  /**
+   * Конец тренировки: completed или cancelled.
+   *
+   * Без неё сервер не узнаёт, что тренировка кончилась, и она навсегда
+   * остаётся активной. Цена молчания не косметическая: «Сегодня» берёт
+   * последнюю ЗАВЕРШЁННУЮ тренировку, поэтому без этой мутации подсказок
+   * «было → станет» не появляется никогда, прогресс считает ноль доведённых
+   * до конца, а в истории каждая тренировка вечно идёт.
+   */
+  | { kind: "set-status"; workoutId: string; status: WorkoutStatus };
 
 export const workoutIdOf = (mutation: WorkoutMutation): string => mutation.workoutId;
 
@@ -45,3 +57,13 @@ export const editMutationId = (setId: string, revision: number): string => `edit
 
 /** Удаление одного подхода — одно и то же намерение, сколько бы раз ни повторили. */
 export const deleteMutationId = (setId: string): string => `delete:${setId}`;
+
+/**
+ * Конец тренировки — тоже одно намерение.
+ *
+ * Идентификатор детерминированный: приложение, закрытое сразу после «Завершить»,
+ * при следующем запуске не поставит в очередь второе завершение той же
+ * тренировки.
+ */
+export const statusMutationId = (workoutId: string, status: WorkoutStatus): string =>
+  `status:${workoutId}:${status}`;
