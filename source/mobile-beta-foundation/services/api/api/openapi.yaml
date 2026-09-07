@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Athletica AI API
-  version: 0.7.0
+  version: 0.8.0
   description: |
     Phase 1 surface of the Athletica AI backend: liveness, authentication with
     logout and token revocation, the idempotent workout-set write, the workout
@@ -129,6 +129,8 @@ tags:
   - name: workouts
   - name: progress
   - name: exercises
+  - name: profile
+  - name: recovery
 
 security:
   - bearerAuth: []
@@ -1136,6 +1138,106 @@ paths:
               schema: { $ref: '#/components/schemas/Onboarding' }
         '401': { $ref: '#/components/responses/Unauthorized' }
 
+  /recovery/check-in:
+    get:
+      tags: [recovery]
+      summary: The morning check-in for one local day
+      description: |
+        An unfilled morning answers 200 with `checkIn: null` and
+        `readiness: null`, not 404. "Not filled in" is a state, not an error,
+        and the screen must be able to say so instead of showing a plausible
+        number. This is exactly where the prototype displayed "ГОТОВНОСТЬ 78"
+        — a figure nobody had computed.
+      parameters:
+        - in: query
+          name: date
+          schema: { type: string, format: date }
+          description: |
+            The athlete's local day. The client sends it because only the
+            device knows the athlete's clock: a check-in filled at 00:30
+            belongs to the day the person says it does. Omitted, the server
+            falls back to its own UTC day.
+      responses:
+        '200':
+          description: The day, with readiness when it was filled in
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Today' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    put:
+      tags: [recovery]
+      summary: Record or correct one morning
+      description: |
+        One day holds one check-in. Answering again replaces the answers and
+        returns 200; a day that did not exist returns 201. A person correcting
+        "I slept six, not eight" is fixing today, not living through it twice.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CheckInInput' }
+      responses:
+        '200':
+          description: The morning was corrected
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Today' }
+        '201':
+          description: The morning was recorded
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Today' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+
+  /recovery/history:
+    get:
+      tags: [recovery]
+      summary: Recent mornings with the score each one produces
+      description: |
+        Scores are recomputed on read. The stored row holds answers only — no
+        score column exists — so a corrected formula corrects the whole history
+        instead of leaving numbers nobody can reproduce.
+      parameters:
+        - in: query
+          name: limit
+          schema: { type: integer, minimum: 0, default: 30 }
+      responses:
+        '200':
+          description: Check-in history
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CheckInHistory' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /today:
+    get:
+      tags: [recovery]
+      summary: Readiness and the session it changed
+      description: |
+        Readiness and the proposed session are returned together on purpose. A
+        score that changes nothing is decoration; `adjusted` says whether the
+        check-in actually moved today's work, and every suggestion carries the
+        previous figure next to the new one so the screen can show
+        "было → станет".
+
+        Suggestions come from the last completed session, straight out of the
+        log: an abandoned session says nothing about what the athlete can lift,
+        and a deleted set is not a fact. With no check-in the suggestions equal
+        last session's figures exactly — no check-in means no adjustment, not a
+        guessed one.
+      parameters:
+        - in: query
+          name: date
+          schema: { type: string, format: date }
+      responses:
+        '200':
+          description: Today's answer
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Today' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
 components:
   securitySchemes:
     bearerAuth:
@@ -1671,6 +1773,137 @@ components:
         complete:
           type: boolean
           description: A goal and at least one sport. Recording no injuries is a valid answer.
+
+    CheckInInput:
+      type: object
+      required: [sleepHours, sleepQuality, energy, stress, soreness]
+      description: |
+        Five statements a person made about their own morning. Nothing here is
+        measured by a device and nothing is a diagnosis.
+      properties:
+        date: { type: string, format: date }
+        sleepHours:
+          type: number
+          minimum: 0
+          maximum: 24
+          description: The one answer a person knows exactly.
+        sleepQuality: { type: integer, minimum: 1, maximum: 5 }
+        energy: { type: integer, minimum: 1, maximum: 5 }
+        stress:
+          type: integer
+          minimum: 1
+          maximum: 5
+          description: Higher is worse. The inversion happens on the server, once.
+        soreness: { type: integer, minimum: 1, maximum: 5, description: Higher is worse. }
+        note: { type: string, maxLength: 500, description: Free text. Nothing parses it. }
+
+    CheckIn:
+      type: object
+      required: [date, sleepHours, sleepQuality, energy, stress, soreness, note, updatedAt]
+      properties:
+        date: { type: string, format: date }
+        sleepHours: { type: number }
+        sleepQuality: { type: integer }
+        energy: { type: integer }
+        stress: { type: integer }
+        soreness: { type: integer }
+        note: { type: string }
+        updatedAt: { type: string, format: date-time }
+
+    ReadinessComponent:
+      type: object
+      required: [key, answer, points, maxPoints]
+      description: |
+        One answer's contribution, in the units of the score itself. Components
+        are not an optional detail: without them the number cannot be checked,
+        and an unverifiable number is what a person plans physical load on.
+      properties:
+        key:
+          type: string
+          enum: [sleepDuration, sleepQuality, energy, stress, soreness]
+        answer: { type: number }
+        points: { type: number }
+        maxPoints: { type: number }
+
+    ReadinessDecision:
+      type: object
+      required: [band, intensityFactor, setFactor]
+      properties:
+        band:
+          type: string
+          enum: [full, steady, easier, light, rest]
+        intensityFactor:
+          type: number
+          description: Multiplies the working weight. Zero on a rest day — rest is the absence of load, not less of it.
+        setFactor: { type: number, description: Multiplies the number of working sets. }
+        cap:
+          type: string
+          description: |
+            The single answer that limited the band on its own, absent when the
+            band came from the score. Four cheerful answers must not average
+            away three hours of sleep or soreness at five out of five, and when
+            one does limit the day the screen has to be able to name it.
+
+    Readiness:
+      type: object
+      required: [score, components, decision]
+      properties:
+        score: { type: integer, minimum: 0, maximum: 100 }
+        components:
+          type: array
+          items: { $ref: '#/components/schemas/ReadinessComponent' }
+        decision: { $ref: '#/components/schemas/ReadinessDecision' }
+
+    Suggestion:
+      type: object
+      required: [exerciseId, previousWeightKg, previousSets, suggestedWeightKg, suggestedSets, changed]
+      properties:
+        exerciseId: { type: string }
+        previousWeightKg: { type: number, description: What actually happened last time. A fact from the log, never an estimate. }
+        previousSets: { type: integer }
+        suggestedWeightKg:
+          type: number
+          description: Rounded to 2.5 kg — the smallest change a person can load on a barbell.
+        suggestedSets: { type: integer }
+        changed: { type: boolean }
+
+    Today:
+      type: object
+      required: [date, adjusted, suggestions]
+      properties:
+        date: { type: string, format: date }
+        checkIn:
+          allOf: [{ $ref: '#/components/schemas/CheckIn' }]
+          nullable: true
+        readiness:
+          allOf: [{ $ref: '#/components/schemas/Readiness' }]
+          nullable: true
+          description: Null when the morning was not filled in. The client shows nothing rather than a made-up score.
+        session:
+          type: object
+          nullable: true
+          description: The completed session the suggestions came from.
+          properties:
+            workoutId: { type: string }
+            completedAt: { type: string, format: date-time }
+        adjusted: { type: boolean, description: Whether readiness actually changed today's work. }
+        suggestions:
+          type: array
+          items: { $ref: '#/components/schemas/Suggestion' }
+
+    CheckInHistory:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            required: [checkIn, score, band]
+            properties:
+              checkIn: { $ref: '#/components/schemas/CheckIn' }
+              score: { type: integer }
+              band: { type: string }
 
     ExerciseCode:
       type: object

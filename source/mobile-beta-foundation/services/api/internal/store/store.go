@@ -393,6 +393,23 @@ type Store interface {
 	// stays in the history with ResolvedAt set.
 	UpdateUserRestriction(ctx context.Context, in RestrictionPatch) (UserRestriction, error)
 
+	// SaveRecoveryCheckIn records the morning check-in for one local day.
+	//
+	// One day holds one check-in: answering again replaces the answers rather
+	// than appending a second row, because a person correcting "I slept six,
+	// not eight" is fixing today, not living through it twice. created tells
+	// the caller which of the two happened. An answer outside the domain
+	// bounds is ErrInvalidValue and nothing is written.
+	SaveRecoveryCheckIn(ctx context.Context, in RecoveryCheckIn) (saved RecoveryCheckIn, created bool, err error)
+	// RecoveryCheckInOn returns the caller's check-in for one local day, or
+	// ErrNotFound when that morning was never filled in. "Not filled in" is a
+	// normal state and must stay distinguishable from a bad day: the app shows
+	// nothing rather than a made-up score.
+	RecoveryCheckInOn(ctx context.Context, userID string, date time.Time) (RecoveryCheckIn, error)
+	// RecentRecoveryCheckIns returns the caller's check-ins, newest first. A
+	// limit of zero or less means the whole history.
+	RecentRecoveryCheckIns(ctx context.Context, userID string, limit int) ([]RecoveryCheckIn, error)
+
 	// SeedExercises applies one import file atomically: either the whole file
 	// lands or none of it does.
 	//

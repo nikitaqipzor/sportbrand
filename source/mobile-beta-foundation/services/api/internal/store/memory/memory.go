@@ -52,6 +52,10 @@ type Store struct {
 	sports       []store.UserSport
 	restrictions map[string]store.UserRestriction
 
+	// Чек-ины восстановления. Ключ — (пользователь, календарный день):
+	// одно утро на человека в день, повторный ответ исправляет тот же.
+	checkIns map[checkInKey]store.RecoveryCheckIn
+
 	// The exercise catalogue. It belongs to nobody: shared content, keyed by
 	// the immutable identifier the phone already sends inside clientMutationId.
 	exercises       map[string]store.Exercise
@@ -82,6 +86,7 @@ func New() *Store {
 		exerciseCodes: map[store.CodeKey]store.ExerciseCode{},
 		profiles:      map[string]store.Profile{},
 		restrictions:  map[string]store.UserRestriction{},
+		checkIns:      map[checkInKey]store.RecoveryCheckIn{},
 		now:           time.Now,
 	}
 }

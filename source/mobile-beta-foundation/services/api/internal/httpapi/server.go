@@ -12,6 +12,7 @@ import (
 	"athletica.ai/api/internal/exercises"
 	"athletica.ai/api/internal/metrics"
 	"athletica.ai/api/internal/ratelimit"
+	"athletica.ai/api/internal/readiness"
 	"athletica.ai/api/internal/store"
 	"athletica.ai/api/internal/workouts"
 )
@@ -37,6 +38,8 @@ type Server struct {
 	// exercises is the shared reference book. It is the one service with no
 	// user scope: its rows belong to nobody.
 	exercises *exercises.Service
+	// readiness turns the morning check-in into today's session.
+	readiness *readiness.Service
 	now       func() time.Time
 	version   string
 
@@ -88,6 +91,7 @@ func New(deps Deps) (*Server, error) {
 		auth:           auth.NewService(deps.Store, hasher, issuer, deps.Config.AccessTTL, deps.Config.RefreshTTL, deps.Now),
 		workouts:       workouts.NewService(deps.Store, deps.Now),
 		exercises:      exercises.NewService(deps.Store),
+		readiness:      readiness.NewService(deps.Store, deps.Now),
 		now:            deps.Now,
 		version:        deps.Version,
 		metrics:        metrics.New(deps.Version),
@@ -148,6 +152,14 @@ func (s *Server) routes() http.Handler {
 	register("POST "+base+"/profile/restrictions", s.authenticated(s.handleAddRestriction))
 	register("PATCH "+base+"/profile/restrictions/{restrictionId}", s.authenticated(s.handlePatchRestriction))
 	register("GET "+base+"/onboarding", s.authenticated(s.handleOnboarding))
+
+	// Готовность и восстановление. /today отдаёт балл вместе с тренировкой,
+	// которую он изменил: разделять их значило бы позволить числу ни на что
+	// не влиять.
+	register("GET "+base+"/recovery/check-in", s.authenticated(s.handleGetCheckIn))
+	register("PUT "+base+"/recovery/check-in", s.authenticated(s.handleSaveCheckIn))
+	register("GET "+base+"/recovery/history", s.authenticated(s.handleCheckInHistory))
+	register("GET "+base+"/today", s.authenticated(s.handleToday))
 	register("POST "+base+"/workouts/{workoutId}/sets", s.authenticated(s.handleLogSet))
 	register("GET "+base+"/workouts/{workoutId}/sets", s.authenticated(s.handleListSets))
 	register("PATCH "+base+"/workouts/{workoutId}/sets/{setId}", s.authenticated(s.handleUpdateSet))

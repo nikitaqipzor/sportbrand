@@ -45,6 +45,13 @@ func Run(t *testing.T, newStore Factory) {
 	t.Run("SportsKeepTheirOrder", func(t *testing.T) { testSportsKeepTheirOrder(t, newStore) })
 	t.Run("RestrictionIsClosedNotDeleted", func(t *testing.T) { testRestrictionIsClosedNotDeleted(t, newStore) })
 
+	// Домен «Готовность и восстановление».
+	t.Run("CheckInIsOnePerDay", func(t *testing.T) { testCheckInIsOnePerDay(t, newStore) })
+	t.Run("CheckInRejectsImpossibleAnswers", func(t *testing.T) { testCheckInRejectsImpossibleAnswers(t, newStore) })
+	t.Run("CheckInIsUserScoped", func(t *testing.T) { testCheckInIsUserScoped(t, newStore) })
+	t.Run("CheckInHistoryIsNewestFirst", func(t *testing.T) { testCheckInHistoryIsNewestFirst(t, newStore) })
+	t.Run("CheckInIgnoresTimeOfDay", func(t *testing.T) { testCheckInIgnoresTimeOfDay(t, newStore) })
+
 	// Correcting and removing a logged set, and naming a workout afterwards.
 	t.Run("SetCorrectionIsIdempotent", func(t *testing.T) { testSetCorrectionIsIdempotent(t, newStore) })
 	t.Run("ConcurrentCorrectionAppliesOnce", func(t *testing.T) { testConcurrentCorrectionAppliesOnce(t, newStore) })
