@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Athletica AI API
-  version: 0.6.0
+  version: 0.7.0
   description: |
     Phase 1 surface of the Athletica AI backend: liveness, authentication with
     logout and token revocation, the idempotent workout-set write, the workout
@@ -928,6 +928,214 @@ paths:
               schema: { $ref: '#/components/schemas/ExerciseDictionaries' }
         '401': { $ref: '#/components/responses/Unauthorized' }
 
+  /profile:
+    get:
+      tags: [profile]
+      summary: The caller's profile card
+      description: |
+        An account that has never been through onboarding answers `200` with an
+        empty card, not `404`: not having filled it in is an ordinary state, and
+        the client should not have to treat it as an error.
+      responses:
+        '200':
+          description: The profile card
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Profile' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    patch:
+      tags: [profile]
+      summary: Change part of the profile card
+      description: |
+        A field the body does not mention keeps the value it had; a field sent
+        as `null` is cleared. Those are different requests and the distinction is
+        the whole point of PATCH — a body about the display name must not erase
+        a weight.
+
+        Every field is optional in both directions: onboarding may be skipped
+        entirely and filled in months later.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ProfilePatch' }
+      responses:
+        '200':
+          description: The stored card after the change
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Profile' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+
+  /profile/goal:
+    get:
+      tags: [profile]
+      summary: The goal in force and the history behind it
+      responses:
+        '200':
+          description: Current goal and its history, newest first
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/GoalState' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    put:
+      tags: [profile]
+      summary: Set the main training goal
+      description: |
+        Changing the goal closes the current row and opens a new one, so "when
+        did this person switch" has an answer. Re-stating the goal already in
+        force is not a change: it answers `200` with the row that already holds
+        and opens nothing, because the history must not record what did not
+        happen.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [code]
+              properties:
+                code:
+                  type: string
+                  description: A code of the `training_goal` dictionary.
+      responses:
+        '201':
+          description: The goal changed; this row is now in force
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Goal' }
+        '200':
+          description: This goal was already in force; nothing changed
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Goal' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+
+  /profile/sports:
+    get:
+      tags: [profile]
+      summary: The sports the caller practises, in their order
+      responses:
+        '200':
+          description: Sports by priority
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Sports' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    put:
+      tags: [profile]
+      summary: Replace the list of sports
+      description: |
+        The whole list is replaced, because the screen shows an ordered set and
+        adding one without re-ranking the others is not a thing a person does.
+        Omit `priority` and the order of the array is the order.
+
+        Codes come from the `sport` dictionary the catalogue classifies
+        exercises with — there is deliberately no second list of sports.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Sports' }
+      responses:
+        '200':
+          description: The stored list
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Sports' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+
+  /profile/restrictions:
+    get:
+      tags: [profile]
+      summary: Injuries and problem areas the caller recorded
+      description: |
+        Nothing here is a diagnosis. `severity` is the number the athlete
+        themselves moved on a 1–5 scale and `note` is their own words; the
+        server stores what a person said and never interprets it.
+      responses:
+        '200':
+          description: Restrictions, active and closed
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Restrictions' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    post:
+      tags: [profile]
+      summary: Record one injury or problem area
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RestrictionInput' }
+      responses:
+        '201':
+          description: The stored restriction
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Restriction' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+
+  /profile/restrictions/{restrictionId}:
+    parameters:
+      - name: restrictionId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    patch:
+      tags: [profile]
+      summary: Change or close one restriction
+      description: |
+        There is no delete. Closing sets `resolvedAt` and the row stays, because
+        a plan generated last month was generated against it. `active: false`
+        closes one and `active: true` reopens it; neither removes anything.
+
+        A restriction belonging to somebody else answers `404`, byte-identical
+        to one that never existed.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RestrictionPatch' }
+      responses:
+        '200':
+          description: The stored restriction after the change
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Restriction' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404':
+          description: No such restriction belongs to the caller
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+
+  /onboarding:
+    get:
+      tags: [profile]
+      summary: What onboarding still needs
+      description: |
+        One answer to the client's only question at launch: show onboarding or
+        not. It is an endpoint rather than a flag because "complete" is made of
+        three separate entities, and computing it on the client would state the
+        rule in two places that can disagree.
+
+        Adding no injuries is a valid answer — "nothing hurts" is an answer —
+        so restrictions do not gate completion.
+      responses:
+        '200':
+          description: Onboarding state
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Onboarding' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
 components:
   securitySchemes:
     bearerAuth:
@@ -1314,6 +1522,155 @@ components:
       required: [error]
       properties:
         error: { $ref: '#/components/schemas/ErrorPayload' }
+
+    Profile:
+      type: object
+      description: |
+        The profile card. Every field is optional and independently absent:
+        onboarding may be skipped entirely, so "not stated" has to be
+        representable per field.
+      required: [displayName, timezone, units]
+      properties:
+        displayName: { type: string, maxLength: 100 }
+        birthDate:
+          type: [string, 'null']
+          format: date
+          description: Stated by someone willing to give the day. Mutually exclusive with birthYear.
+        birthYear:
+          type: [integer, 'null']
+          description: |
+            An age is stored as the birth year it implies. An age as typed is a
+            number that is wrong again next year.
+        age:
+          type: [integer, 'null']
+          description: Derived, never stored. `null` when neither shape of the answer was given.
+        sex:
+          type: [string, 'null']
+          enum: [female, male, other, prefer_not_to_say, null]
+          description: |
+            `prefer_not_to_say` is a stated answer and is distinct from `null`,
+            which means the question was never reached.
+        heightCm: { type: [number, 'null'] }
+        weightKg: { type: [number, 'null'] }
+        timezone: { type: string, description: An IANA zone name, stored and never interpreted. }
+        units:
+          type: string
+          enum: [metric, imperial]
+          description: A display preference. The server always stores centimetres and kilograms.
+        updatedAt: { type: string }
+
+    ProfilePatch:
+      type: object
+      description: |
+        Every property is optional. Absent means "leave it alone"; `null` means
+        "clear it". A plain value sets it.
+      properties:
+        displayName: { type: [string, 'null'] }
+        birthDate: { type: [string, 'null'], format: date }
+        birthYear: { type: [integer, 'null'] }
+        sex: { type: [string, 'null'] }
+        heightCm: { type: [number, 'null'] }
+        weightKg: { type: [number, 'null'] }
+        timezone: { type: [string, 'null'] }
+        units: { type: [string, 'null'] }
+
+    Goal:
+      type: object
+      required: [code, startedAt]
+      properties:
+        code: { type: string }
+        startedAt: { type: string, format: date-time }
+        endedAt:
+          type: [string, 'null']
+          format: date-time
+          description: '`null` on the goal in force; at most one such row exists per person.'
+
+    GoalState:
+      type: object
+      required: [current, history]
+      properties:
+        current:
+          oneOf:
+            - $ref: '#/components/schemas/Goal'
+            - type: 'null'
+        history:
+          type: array
+          items: { $ref: '#/components/schemas/Goal' }
+
+    Sports:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          maxItems: 20
+          items:
+            type: object
+            required: [code]
+            properties:
+              code: { type: string, description: A code of the `sport` dictionary. }
+              priority:
+                type: integer
+                minimum: 1
+                maximum: 20
+                description: Omit it and the order of the array is the order.
+
+    Restriction:
+      type: object
+      required: [id, bodyKind, bodyCode, side, severity, note, active, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        bodyKind:
+          type: string
+          enum: [muscle, joint]
+          description: Which dictionary bodyCode comes from.
+        bodyCode: { type: string }
+        side: { type: string, enum: [left, right, both, unspecified] }
+        severity:
+          type: integer
+          minimum: 1
+          maximum: 5
+          description: The number the athlete chose. It is not a clinical grade.
+        note:
+          type: string
+          maxLength: 500
+          description: The athlete's own words. Nothing parses it and nothing logs it.
+        active: { type: boolean }
+        createdAt: { type: string, format: date-time }
+        resolvedAt: { type: [string, 'null'], format: date-time }
+
+    RestrictionInput:
+      type: object
+      required: [bodyKind, bodyCode, severity]
+      properties:
+        bodyKind: { type: string, enum: [muscle, joint] }
+        bodyCode: { type: string }
+        side: { type: string, enum: [left, right, both, unspecified], default: unspecified }
+        severity: { type: integer, minimum: 1, maximum: 5 }
+        note: { type: string, maxLength: 500 }
+
+    RestrictionPatch:
+      type: object
+      description: Absent means "leave it alone". Severity and note cannot be cleared.
+      properties:
+        side: { type: string }
+        severity: { type: integer, minimum: 1, maximum: 5 }
+        note: { type: string, maxLength: 500 }
+        active:
+          type: boolean
+          description: '`false` closes the restriction, `true` reopens it. Neither deletes.'
+
+    Onboarding:
+      type: object
+      required: [goalSet, sportsChosen, restrictionsSeen, profileStarted, complete]
+      properties:
+        goalSet: { type: boolean }
+        sportsChosen: { type: boolean }
+        restrictionsSeen: { type: boolean }
+        profileStarted: { type: boolean }
+        complete:
+          type: boolean
+          description: A goal and at least one sport. Recording no injuries is a valid answer.
 
     ExerciseCode:
       type: object
