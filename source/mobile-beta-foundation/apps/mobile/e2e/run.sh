@@ -30,6 +30,28 @@ adb shell settings put global window_animation_scale 0 || true
 adb shell settings put global transition_animation_scale 0 || true
 adb shell settings put global animator_duration_scale 0 || true
 
+# Диалог «Pixel Launcher isn't responding» гасится вручную.
+#
+# hide_error_dialogs оказалось недостаточно: диалог всё равно появился в трёх
+# прогонах подряд и накрыл экран, пока приложение под ним исправно работало —
+# «Running "main"» и отрисованная активность видны в логах. Системный лаунчер
+# на холодном эмуляторе с двумя ядрами успевает подвиснуть, и его окно
+# перехватывает фокус.
+#
+# Ждём, пока система успокоится, и сбрасываем диалог кнопкой «назад», если он
+# всё-таки висит. Проверяем несколько раз: он может появиться и через полминуты
+# после загрузки.
+dismiss_system_dialogs() {
+  for _ in 1 2 3 4 5 6; do
+    if adb shell dumpsys window windows 2>/dev/null | grep -q "Application Not Responding\|aerr_"; then
+      echo "Гасим системный диалог, он не наш"
+      adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
+    fi
+    sleep 5
+  done
+}
+dismiss_system_dialogs
+
 adb logcat -c
 adb logcat > /tmp/logcat.txt 2>&1 &
 logcat_pid=$!
