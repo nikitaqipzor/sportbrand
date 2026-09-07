@@ -230,9 +230,14 @@ export default function ProfileScreen() {
         >
           <Text style={styles.secondaryText}>Устройства</Text>
         </Pressable>
-        <Text testID="profile-pending-sections" style={styles.muted}>
-          Подписки нет: приложение ничего не продаёт и платежей не принимает.
-        </Text>
+        <Pressable
+          testID="profile-open-subscription"
+          accessibilityRole="button"
+          style={styles.secondary}
+          onPress={() => router.push("/subscription")}
+        >
+          <Text style={styles.secondaryText}>Подписка</Text>
+        </Pressable>
       </View>
 
       <Pressable
