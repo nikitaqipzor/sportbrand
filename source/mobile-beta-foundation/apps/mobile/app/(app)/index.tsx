@@ -107,6 +107,15 @@ export default function TodayScreen() {
         </View>
       ) : null}
 
+      <Pressable
+        testID="today-open-plan"
+        accessibilityRole="button"
+        style={styles.secondary}
+        onPress={() => router.push("/plan")}
+      >
+        <Text style={styles.secondaryText}>План на неделю</Text>
+      </Pressable>
+
       {/* Идентификатор рождается здесь, до всякой сети: тренировку можно
           начать в зале без связи, и подходам будет к чему привязаться. */}
       <Pressable

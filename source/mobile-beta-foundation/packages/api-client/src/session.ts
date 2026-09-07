@@ -15,6 +15,10 @@ import type {
   GoalState,
   LogSetOutcome,
   Onboarding,
+  Plan,
+  PlanDay,
+  PlanDayInput,
+  PlanTemplate,
   Profile,
   ProfilePatch,
   Progress,
@@ -24,6 +28,7 @@ import type {
   RestrictionPatch,
   Session,
   Today,
+  Week,
   User,
   UserSport,
   Workout,
@@ -100,6 +105,13 @@ export type AuthClient = {
   saveCheckIn: (input: CheckInInput) => Promise<ApiResult<{ today: Today; created: boolean }>>;
   checkInHistory: (limit?: number) => Promise<ApiResult<CheckInHistoryEntry[]>>;
   today: (date?: string) => Promise<ApiResult<Today>>;
+  plan: () => Promise<ApiResult<Plan | null>>;
+  createPlan: (name: string, days: PlanDayInput[]) => Promise<ApiResult<Plan>>;
+  planTemplates: () => Promise<ApiResult<{ goal: string; items: PlanTemplate[] }>>;
+  createPlanFromTemplate: (template: string, exercises: string[]) => Promise<ApiResult<Plan>>;
+  replacePlanDay: (weekday: number, day: PlanDayInput) => Promise<ApiResult<PlanDay>>;
+  archivePlan: () => Promise<ApiResult<void>>;
+  week: (date?: string) => Promise<ApiResult<Week>>;
 };
 
 const isUnauthorized = (error: ApiError): boolean => error.kind === "client" && error.status === 401;
@@ -249,6 +261,14 @@ export function createAuthClient(options: AuthClientOptions): AuthClient {
     checkIn: (date) => authorized((token) => api.checkIn(token, date)),
     saveCheckIn: (input) => authorized((token) => api.saveCheckIn(token, input)),
     checkInHistory: (limit) => authorized((token) => api.checkInHistory(token, limit)),
-    today: (date) => authorized((token) => api.today(token, date))
+    today: (date) => authorized((token) => api.today(token, date)),
+    plan: () => authorized((token) => api.plan(token)),
+    createPlan: (name, days) => authorized((token) => api.createPlan(token, name, days)),
+    planTemplates: () => authorized((token) => api.planTemplates(token)),
+    createPlanFromTemplate: (template, exercises) =>
+      authorized((token) => api.createPlanFromTemplate(token, template, exercises)),
+    replacePlanDay: (weekday, day) => authorized((token) => api.replacePlanDay(token, weekday, day)),
+    archivePlan: () => authorized((token) => api.archivePlan(token)),
+    week: (date) => authorized((token) => api.week(token, date))
   };
 }

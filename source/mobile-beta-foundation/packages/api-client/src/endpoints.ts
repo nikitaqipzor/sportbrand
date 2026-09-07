@@ -16,6 +16,10 @@ import type {
   Health,
   LogSetOutcome,
   Onboarding,
+  Plan,
+  PlanDay,
+  PlanDayInput,
+  PlanTemplate,
   Profile,
   ProfilePatch,
   Progress,
@@ -25,6 +29,7 @@ import type {
   RestrictionPatch,
   Session,
   Today,
+  Week,
   User,
   UserSport,
   Workout,
@@ -110,6 +115,15 @@ export type ApiClient = {
   checkInHistory: (accessToken: string, limit?: number) => Promise<ApiResult<CheckInHistoryEntry[]>>;
   /** Готовность и тренировка, которую она изменила, одним ответом. */
   today: (accessToken: string, date?: string) => Promise<ApiResult<Today>>;
+  /** Действующая программа; null — её ещё не собрали. */
+  plan: (accessToken: string) => Promise<ApiResult<Plan | null>>;
+  createPlan: (accessToken: string, name: string, days: PlanDayInput[]) => Promise<ApiResult<Plan>>;
+  planTemplates: (accessToken: string) => Promise<ApiResult<{ goal: string; items: PlanTemplate[] }>>;
+  createPlanFromTemplate: (accessToken: string, template: string, exercises: string[]) => Promise<ApiResult<Plan>>;
+  replacePlanDay: (accessToken: string, weekday: number, day: PlanDayInput) => Promise<ApiResult<PlanDay>>;
+  archivePlan: (accessToken: string) => Promise<ApiResult<void>>;
+  /** Неделя: план и журнал раздельно. */
+  week: (accessToken: string, date?: string) => Promise<ApiResult<Week>>;
 };
 
 /**
@@ -586,6 +600,112 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
         await http.request({ method: "GET", path: `/today${queryString({ date })}`, headers: bearer(accessToken) })
       );
       return result.ok ? ok(normalizeToday(result.value.body)) : fail(result.error);
+    },
+
+    plan: async (accessToken) => {
+      const result = asObject<{ plan?: Plan | null }>(
+        await http.request({ method: "GET", path: "/plan", headers: bearer(accessToken) })
+      );
+      // Отсутствие программы — это null, а не пустая программа: экран
+      // предлагает её собрать, а не рисует неделю без единого дня.
+      return result.ok ? ok(result.value.body.plan ?? null) : fail(result.error);
+    },
+
+    createPlan: async (accessToken, name, days) => {
+      const result = asObject<{ plan?: Plan }>(
+        await http.request({
+          method: "POST",
+          path: "/plan",
+          body: { name, days },
+          headers: bearer(accessToken),
+          retry: false
+        })
+      );
+      if (!result.ok) return fail(result.error);
+      const plan = result.value.body.plan;
+      if (!plan) {
+        return fail({
+          kind: "server",
+          status: result.value.status,
+          code: "internal_error",
+          message: "план создан, но не вернулся в ответе",
+          attempts: 1
+        });
+      }
+      return ok(plan);
+    },
+
+    planTemplates: async (accessToken) => {
+      const result = asObject<{ goal?: string; items?: PlanTemplate[] }>(
+        await http.request({ method: "GET", path: "/plan/templates", headers: bearer(accessToken) })
+      );
+      if (!result.ok) return fail(result.error);
+      return ok({
+        goal: typeof result.value.body.goal === "string" ? result.value.body.goal : "",
+        items: Array.isArray(result.value.body.items) ? result.value.body.items : []
+      });
+    },
+
+    createPlanFromTemplate: async (accessToken, template, exercises) => {
+      const result = asObject<{ plan?: Plan }>(
+        await http.request({
+          method: "POST",
+          path: "/plan/from-template",
+          body: { template, exercises },
+          headers: bearer(accessToken),
+          retry: false
+        })
+      );
+      if (!result.ok) return fail(result.error);
+      const plan = result.value.body.plan;
+      if (!plan) {
+        return fail({
+          kind: "server",
+          status: result.value.status,
+          code: "internal_error",
+          message: "программа создана, но не вернулась в ответе",
+          attempts: 1
+        });
+      }
+      return ok(plan);
+    },
+
+    replacePlanDay: async (accessToken, weekday, day) => {
+      const result = asObject<PlanDay>(
+        await http.request({
+          method: "PUT",
+          path: `/plan/days/${encodeURIComponent(String(weekday))}`,
+          body: day,
+          headers: bearer(accessToken),
+          retry: false
+        })
+      );
+      return result.ok ? ok(result.value.body) : fail(result.error);
+    },
+
+    archivePlan: async (accessToken) => {
+      const result = await http.request({
+        method: "DELETE",
+        path: "/plan",
+        headers: bearer(accessToken),
+        retry: false
+      });
+      return result.ok ? ok(undefined) : fail(result.error);
+    },
+
+    week: async (accessToken, date) => {
+      const result = asObject<Week>(
+        await http.request({ method: "GET", path: `/week${queryString({ date })}`, headers: bearer(accessToken) })
+      );
+      if (!result.ok) return fail(result.error);
+      const body = result.value.body;
+      return ok({
+        ...body,
+        plan: body.plan ?? null,
+        days: Array.isArray(body.days) ? body.days.map((day) => ({ ...day, planned: day.planned ?? null })) : [],
+        plannedSessions: body.plannedSessions ?? 0,
+        completedSessions: body.completedSessions ?? 0
+      });
     },
 
     progress: async (accessToken, query = {}) => {

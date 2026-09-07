@@ -516,3 +516,86 @@ export type Today = {
 };
 
 export type CheckInHistoryEntry = { checkIn: CheckIn; score: number; band: ReadinessBand };
+
+/**
+ * Домен «План».
+ *
+ * План — это шаблон, а не запись. Что человек собирался сделать, и что он
+ * сделал, приходят раздельно и на экране тоже показываются раздельно: иначе
+ * пропущенный день выглядел бы как незапланированный.
+ */
+export type PlanExercise = {
+  exerciseId: string;
+  position: number;
+  targetSets: number;
+  /** Диапазон повторений двумя числами: строку «8–10» не с чем сравнить. */
+  repMin: number;
+  repMax: number;
+  note: string;
+};
+
+export type PlanDay = {
+  /** ISO: понедельник 1, воскресенье 7. */
+  weekday: number;
+  /** Код вида спорта или "rest". */
+  kind: string;
+  title: string;
+  /** Отдельным полем: экран рисует день отдыха иначе и не обязан знать строку. */
+  rest: boolean;
+  exercises: PlanExercise[];
+};
+
+export type PlanExerciseInput = {
+  exerciseId: string;
+  targetSets: number;
+  repMin: number;
+  repMax: number;
+  note?: string;
+};
+
+export type PlanDayInput = {
+  weekday?: number;
+  kind: string;
+  title?: string;
+  exercises?: PlanExerciseInput[];
+};
+
+export type Plan = {
+  id: string;
+  name: string;
+  /** Откуда взялась программа. Шаблон не авторитетнее собранной руками. */
+  origin: "template" | "custom";
+  createdAt: string;
+  days: PlanDay[];
+};
+
+/** Шаблон первой недели. Данные, а не модель: объяснение обязательно. */
+export type PlanTemplate = {
+  key: string;
+  name: string;
+  goal: string;
+  days: number;
+  explanation: string;
+};
+
+export type WeekWorkout = { id: string; title: string; status: string };
+
+export type WeekDay = {
+  date: string;
+  weekday: number;
+  /** null — план ничего не говорит про этот день. Это не пропуск. */
+  planned: PlanDay | null;
+  /** Что произошло на самом деле. Отдельно от плана. */
+  workouts: WeekWorkout[];
+};
+
+export type Week = {
+  /** Понедельник и воскресенье. */
+  from: string;
+  to: string;
+  plan: Plan | null;
+  days: WeekDay[];
+  /** Счёт строк, а не оценка нагрузки: пересчитывается глазами по этому же ответу. */
+  plannedSessions: number;
+  completedSessions: number;
+};

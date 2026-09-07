@@ -51,6 +51,12 @@ export type {
   Goal,
   GoalState,
   Onboarding,
+  Plan,
+  PlanDay,
+  PlanDayInput,
+  PlanExercise,
+  PlanExerciseInput,
+  PlanTemplate,
   Profile,
   ProfilePatch,
   Restriction,
@@ -63,7 +69,10 @@ export type {
   RestrictionPatch,
   Suggestion,
   Today,
-  UserSport
+  UserSport,
+  Week,
+  WeekDay,
+  WeekWorkout
 } from "./types.ts";
 
 export type { ApiError, ApiResult } from "./errors.ts";
