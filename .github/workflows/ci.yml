@@ -159,15 +159,22 @@ jobs:
       - name: Сборка debug APK
         working-directory: source/mobile-beta-foundation/apps/mobile/android
         run: ./gradlew assembleDebug --no-daemon --stacktrace
-      - name: APK существует и не пустой
+      - name: APK запускается сам по себе
         working-directory: source/mobile-beta-foundation/apps/mobile
+        # Проверка размера, стоявшая здесь раньше, ничего не доказывала:
+        # нативные библиотеки весят мегабайты и без единой строки JavaScript.
+        # APK проходил её и при этом не запускался — приложение показывало
+        # «Make sure you're running Metro» и умирало на старте. Проверяем то,
+        # что действительно нужно: бандл лежит внутри.
         run: |
           apk=android/app/build/outputs/apk/debug/app-debug.apk
           test -f "$apk" || { echo "::error::APK не собран"; exit 1; }
-          size=$(stat -c%s "$apk")
-          echo "APK: $apk ($size байт)"
-          # Пустой или крошечный APK означает, что бандл не доехал внутрь.
-          test "$size" -gt 3000000 || { echo "::error::APK подозрительно мал: $size байт"; exit 1; }
+          echo "APK: $apk ($(stat -c%s "$apk") байт)"
+          unzip -l "$apk" | grep -q 'assets/index.android.bundle' || {
+            echo "::error::в APK нет assets/index.android.bundle — он не запустится без Metro"
+            unzip -l "$apk" | head -40
+            exit 1
+          }
       - uses: actions/upload-artifact@v4
         with:
           name: athletica-debug-apk
@@ -231,6 +238,11 @@ jobs:
         run: |
           pnpm --filter @athletica/mobile exec expo prebuild --platform android --no-install
           cd apps/mobile/android && ./gradlew assembleDebug --no-daemon
+          apk=app/build/outputs/apk/debug/app-debug.apk
+          unzip -l "$apk" | grep -q 'assets/index.android.bundle' || {
+            echo "::error::в APK нет бандла — сценарий встретит экран «запустите Metro»"
+            exit 1
+          }
 
       - name: Maestro
         run: |

@@ -6,7 +6,10 @@
     "orientation": "portrait",
     "userInterfaceStyle": "light",
     "newArchEnabled": true,
-    "plugins": ["expo-router"],
+    "plugins": [
+      "expo-router",
+      "./plugins/with-bundled-debug-js.js"
+    ],
     "android": {
       "package": "com.athletica.ai",
       "edgeToEdgeEnabled": true
