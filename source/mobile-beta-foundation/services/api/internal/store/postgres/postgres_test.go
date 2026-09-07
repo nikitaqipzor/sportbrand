@@ -73,7 +73,8 @@ func truncate(t *testing.T, pg *postgres.Store) {
 	// The catalogue tables are truncated too: they hold no user data, but a
 	// conformance subtest must start from an empty reference book.
 	const q = `TRUNCATE exercise_import, exercise_code_link, exercise, exercise_code,
-	                    sport_session, plan_exercise, plan_day, training_plan,
+	                    hydration_day, meal_entry, sport_session,
+	                    plan_exercise, plan_day, training_plan,
 	                    recovery_checkin, client_mutations, workout_sets, workouts,
 	                    refresh_tokens, users
 	           RESTART IDENTITY CASCADE`

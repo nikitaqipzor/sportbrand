@@ -393,6 +393,19 @@ type Store interface {
 	// stays in the history with ResolvedAt set.
 	UpdateUserRestriction(ctx context.Context, in RestrictionPatch) (UserRestriction, error)
 
+	// AddMealEntry records one thing a person ate. The client generates the
+	// identifier, so a retry after a lost answer returns the stored row rather
+	// than a second helping.
+	AddMealEntry(ctx context.Context, in MealEntry) (saved MealEntry, created bool, err error)
+	// DeleteMealEntry removes one of the caller's own entries. Unlike a logged
+	// set, a meal is deleted outright: nothing downstream refers to it, and
+	// "I did not actually eat that" deserves a clean removal.
+	DeleteMealEntry(ctx context.Context, userID, entryID string) error
+	// NutritionDay returns one local day: the meals and the water.
+	NutritionDay(ctx context.Context, userID string, date time.Time) (NutritionDay, error)
+	// SetWater stores the water counter for one day, replacing it.
+	SetWater(ctx context.Context, userID string, date time.Time, ml int) (int, error)
+
 	// DeleteAccount removes the person and everything that belongs to them.
 	//
 	// This is the deletion Google Play requires an app to offer in-app, and it

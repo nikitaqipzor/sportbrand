@@ -78,6 +78,16 @@ func (s *Store) DeleteAccount(_ context.Context, userID string) error {
 			delete(s.sportSessions, id)
 		}
 	}
+	for id, meal := range s.meals {
+		if meal.UserID == userID {
+			delete(s.meals, id)
+		}
+	}
+	for key := range s.water {
+		if key.userID == userID {
+			delete(s.water, key)
+		}
+	}
 
 	s.goals = keepRows(s.goals, func(goal store.Goal) bool { return goal.UserID != userID })
 	s.sports = keepRows(s.sports, func(sport store.UserSport) bool { return sport.UserID != userID })

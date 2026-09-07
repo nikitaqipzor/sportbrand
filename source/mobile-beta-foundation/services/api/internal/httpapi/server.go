@@ -183,6 +183,13 @@ func (s *Server) routes() http.Handler {
 	register("POST "+base+"/sport-sessions", s.authenticated(s.handleCreateSportSession))
 	register("GET "+base+"/sport-sessions", s.authenticated(s.handleListSportSessions))
 	register("GET "+base+"/sport-totals", s.authenticated(s.handleSportTotals))
+
+	// Питание. Базы продуктов нет, поэтому сервер не придумывает калорийность:
+	// он хранит то, что человек ввёл, и говорит, по скольким записям сложен итог.
+	register("GET "+base+"/nutrition", s.authenticated(s.handleNutritionDay))
+	register("POST "+base+"/nutrition/meals", s.authenticated(s.handleAddMeal))
+	register("DELETE "+base+"/nutrition/meals/{entryId}", s.authenticated(s.handleDeleteMeal))
+	register("PUT "+base+"/nutrition/water", s.authenticated(s.handleSetWater))
 	register("POST "+base+"/workouts/{workoutId}/sets", s.authenticated(s.handleLogSet))
 	register("GET "+base+"/workouts/{workoutId}/sets", s.authenticated(s.handleListSets))
 	register("PATCH "+base+"/workouts/{workoutId}/sets/{setId}", s.authenticated(s.handleUpdateSet))

@@ -61,6 +61,10 @@ type Store struct {
 	// запись, а не завести вторую.
 	sportSessions map[string]store.SportSession
 
+	// Питание: записи о еде по идентификатору клиента и счётчик воды по дню.
+	meals map[string]store.MealEntry
+	water map[waterKey]int
+
 	// Чек-ины восстановления. Ключ — (пользователь, календарный день):
 	// одно утро на человека в день, повторный ответ исправляет тот же.
 	checkIns map[checkInKey]store.RecoveryCheckIn
@@ -97,6 +101,8 @@ func New() *Store {
 		restrictions:  map[string]store.UserRestriction{},
 		checkIns:      map[checkInKey]store.RecoveryCheckIn{},
 		sportSessions: map[string]store.SportSession{},
+		meals:         map[string]store.MealEntry{},
+		water:         map[waterKey]int{},
 		now:           time.Now,
 	}
 }

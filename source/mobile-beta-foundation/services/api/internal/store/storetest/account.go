@@ -78,6 +78,15 @@ func fillEverything(t *testing.T, st store.Store, userID string) string {
 	}, at); err != nil {
 		t.Fatalf("программа: %v", err)
 	}
+	if _, _, err := st.AddMealEntry(ctx, store.MealEntry{
+		ID: ids.NewUUID(), UserID: userID, Date: at, Slot: store.MealBreakfast,
+		Title: "Творог", CreatedAt: at,
+	}); err != nil {
+		t.Fatalf("еда: %v", err)
+	}
+	if _, err := st.SetWater(ctx, userID, at, 1500); err != nil {
+		t.Fatalf("вода: %v", err)
+	}
 	if _, _, err := st.CreateSportSession(ctx, store.SportSession{
 		ID: ids.NewUUID(), UserID: userID, SportCode: "swimming", Date: at,
 		DurationMin: 45, CreatedAt: at,
@@ -127,6 +136,10 @@ func assertNothingLeft(t *testing.T, st store.Store, userID, workoutID string) {
 	}
 	if sessions, err := st.ListSportSessions(ctx, userID, store.SportSessionFilter{}); err != nil || len(sessions) != 0 {
 		t.Errorf("занятия вне зала: %d, err = %v", len(sessions), err)
+	}
+	if day, err := st.NutritionDay(ctx, userID, time.Date(2026, time.September, 7, 0, 0, 0, 0, time.UTC)); err != nil ||
+		len(day.Meals) != 0 || day.WaterMl != 0 {
+		t.Errorf("питание: %d записей, вода %d, err = %v", len(day.Meals), day.WaterMl, err)
 	}
 	if totals, err := st.SportTotals(ctx, userID,
 		time.Date(2020, time.January, 1, 0, 0, 0, 0, time.UTC),

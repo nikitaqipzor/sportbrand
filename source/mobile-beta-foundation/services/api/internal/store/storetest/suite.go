@@ -70,6 +70,15 @@ func Run(t *testing.T, newStore Factory) {
 	t.Run("SportSessionsFilterByDateAndSport", func(t *testing.T) { testSportSessionsFilterByDateAndSport(t, newStore) })
 	t.Run("ShotAccuracyIsDerived", func(t *testing.T) { testShotAccuracyIsDerived(t, newStore) })
 
+	// Домен «Питание».
+	t.Run("MealEntryIsIdempotent", func(t *testing.T) { testMealEntryIsIdempotent(t, newStore) })
+	t.Run("UnknownCaloriesAreNotZero", func(t *testing.T) { testUnknownCaloriesAreNotZero(t, newStore) })
+	t.Run("MealsComeInTheOrderOfTheDay", func(t *testing.T) { testMealsComeInTheOrderOfTheDay(t, newStore) })
+	t.Run("MealRejectsImpossibleValues", func(t *testing.T) { testMealRejectsImpossibleValues(t, newStore) })
+	t.Run("MealIsDeletedOutright", func(t *testing.T) { testMealIsDeletedOutright(t, newStore) })
+	t.Run("NutritionIsUserScoped", func(t *testing.T) { testNutritionIsUserScoped(t, newStore) })
+	t.Run("WaterIsACounterNotAList", func(t *testing.T) { testWaterIsACounterNotAList(t, newStore) })
+
 	// Удаление аккаунта. Самая важная группа: она читает каждый домен после
 	// удаления, потому что «функция вернула nil» ничего не доказывает.
 	t.Run("AccountDeletionLeavesNothing", func(t *testing.T) { testAccountDeletionLeavesNothing(t, newStore) })
