@@ -11,6 +11,7 @@ import (
 	"athletica.ai/api/internal/config"
 	"athletica.ai/api/internal/exercises"
 	"athletica.ai/api/internal/metrics"
+	"athletica.ai/api/internal/plans"
 	"athletica.ai/api/internal/ratelimit"
 	"athletica.ai/api/internal/readiness"
 	"athletica.ai/api/internal/store"
@@ -40,8 +41,10 @@ type Server struct {
 	exercises *exercises.Service
 	// readiness turns the morning check-in into today's session.
 	readiness *readiness.Service
-	now       func() time.Time
-	version   string
+	// plans is the weekly programme: what the athlete intends to do.
+	plans   *plans.Service
+	now     func() time.Time
+	version string
 
 	// metrics is recorded into by every route and rendered on a separate
 	// listener; it never holds a user identifier or a raw request path.
@@ -92,6 +95,7 @@ func New(deps Deps) (*Server, error) {
 		workouts:       workouts.NewService(deps.Store, deps.Now),
 		exercises:      exercises.NewService(deps.Store),
 		readiness:      readiness.NewService(deps.Store, deps.Now),
+		plans:          plans.NewService(deps.Store, deps.Now),
 		now:            deps.Now,
 		version:        deps.Version,
 		metrics:        metrics.New(deps.Version),
@@ -160,6 +164,16 @@ func (s *Server) routes() http.Handler {
 	register("PUT "+base+"/recovery/check-in", s.authenticated(s.handleSaveCheckIn))
 	register("GET "+base+"/recovery/history", s.authenticated(s.handleCheckInHistory))
 	register("GET "+base+"/today", s.authenticated(s.handleToday))
+
+	// Программа тренировок. Неделя отдаёт план и журнал раздельно: их слияние
+	// сделало бы пропущенный день неотличимым от незапланированного.
+	register("GET "+base+"/plan", s.authenticated(s.handleGetPlan))
+	register("POST "+base+"/plan", s.authenticated(s.handleCreatePlan))
+	register("DELETE "+base+"/plan", s.authenticated(s.handleArchivePlan))
+	register("PUT "+base+"/plan/days/{weekday}", s.authenticated(s.handleReplacePlanDay))
+	register("GET "+base+"/plan/templates", s.authenticated(s.handlePlanTemplates))
+	register("POST "+base+"/plan/from-template", s.authenticated(s.handleCreatePlanFromTemplate))
+	register("GET "+base+"/week", s.authenticated(s.handleWeek))
 	register("POST "+base+"/workouts/{workoutId}/sets", s.authenticated(s.handleLogSet))
 	register("GET "+base+"/workouts/{workoutId}/sets", s.authenticated(s.handleListSets))
 	register("PATCH "+base+"/workouts/{workoutId}/sets/{setId}", s.authenticated(s.handleUpdateSet))

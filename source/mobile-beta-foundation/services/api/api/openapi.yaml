@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Athletica AI API
-  version: 0.8.0
+  version: 0.9.0
   description: |
     Phase 1 surface of the Athletica AI backend: liveness, authentication with
     logout and token revocation, the idempotent workout-set write, the workout
@@ -131,6 +131,7 @@ tags:
   - name: exercises
   - name: profile
   - name: recovery
+  - name: plan
 
 security:
   - bearerAuth: []
@@ -1238,6 +1239,152 @@ paths:
               schema: { $ref: '#/components/schemas/Today' }
         '401': { $ref: '#/components/responses/Unauthorized' }
 
+  /plan:
+    get:
+      tags: [plan]
+      summary: The weekly plan in force
+      description: |
+        `plan: null` when the athlete has none — the normal state of a new
+        account, and not a 404: a client should not have to parse an error
+        where the answer is "not built yet".
+      responses:
+        '200':
+          description: The plan, or its absence
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PlanState' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    post:
+      tags: [plan]
+      summary: Store a plan the athlete built
+      description: |
+        Creating a plan archives the previous one. "One plan in force" is an
+        invariant a partial unique index guarantees, so the client never has to
+        sequence two calls to keep it. The archived plan stays: sessions were
+        done against it.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PlanInput' }
+      responses:
+        '201':
+          description: The stored plan
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PlanState' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+    delete:
+      tags: [plan]
+      summary: End the plan in force
+      description: Archiving never deletes — the plan stays as history.
+      responses:
+        '204': { description: The plan was archived }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /plan/days/{weekday}:
+    put:
+      tags: [plan]
+      summary: Rewrite one day of the plan
+      description: |
+        The builder screen edits a whole day at once. An ordered list is not a
+        set of independent rows: applying it piecewise would let the day pass
+        through states that are not valid plans. The path is the source of
+        truth for the weekday — a body that disagrees is refused rather than
+        silently resolved in someone's favour.
+      parameters:
+        - in: path
+          name: weekday
+          required: true
+          schema: { type: integer, minimum: 1, maximum: 7 }
+          description: ISO weekday — Monday 1, Sunday 7.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PlanDayInput' }
+      responses:
+        '200':
+          description: The stored day
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PlanDay' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+
+  /plan/templates:
+    get:
+      tags: [plan]
+      summary: Starter weeks the app can offer
+      description: |
+        Templates are data, not a model. There is no AI balancing the week and
+        no "92% balance" score — that was a number with no definition. Each
+        template says which goal it suits, how many days it asks for and why it
+        is being offered, and the ones matching the athlete's stated goal come
+        first. Nothing is hidden: someone whose goal is strength may still want
+        two days a week.
+      responses:
+        '200':
+          description: The offer, goal-matching templates first
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PlanTemplates' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /plan/from-template:
+    post:
+      tags: [plan]
+      summary: Build a starter week from a template
+      description: |
+        The client sends the exercises. Which ones a person can do depends on
+        their equipment and their injuries, and the server has no business
+        guessing either — what it guarantees is that every identifier it writes
+        exists in the catalogue.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PlanFromTemplate' }
+      responses:
+        '201':
+          description: The stored plan
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PlanState' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+
+  /week:
+    get:
+      tags: [plan]
+      summary: One calendar week of the plan against the log
+      description: |
+        Planned and done are separate fields on purpose. A day with a plan and
+        no session is a day that was skipped; a day with neither was never
+        planned. Merging the two would make the week look like whatever
+        actually occurred, and "I skipped Thursday" would stop being
+        representable.
+
+        `plannedSessions` and `completedSessions` are counts of rows, not load
+        scores. The prototype showed "312 / 420" and "баланс 92%" — numbers
+        with no definition and no source. These two can be recounted by eye
+        from the same response.
+      parameters:
+        - in: query
+          name: date
+          schema: { type: string, format: date }
+          description: Any day of the week wanted; the answer always starts on Monday.
+      responses:
+        '200':
+          description: The week
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Week' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
 components:
   securitySchemes:
     bearerAuth:
@@ -1904,6 +2051,162 @@ components:
               checkIn: { $ref: '#/components/schemas/CheckIn' }
               score: { type: integer }
               band: { type: string }
+
+    PlanExercise:
+      type: object
+      required: [exerciseId, position, targetSets, repMin, repMax, note]
+      properties:
+        exerciseId:
+          type: string
+          description: The same immutable catalogue identifier the log uses inside clientMutationId.
+        position: { type: integer, minimum: 1 }
+        targetSets: { type: integer, minimum: 1, maximum: 20 }
+        repMin:
+          type: integer
+          minimum: 1
+          maximum: 100
+          description: The range is two numbers rather than the string "8–10" so the screen can compare it with what was logged.
+        repMax: { type: integer, minimum: 1, maximum: 100 }
+        note: { type: string, maxLength: 200 }
+
+    PlanDay:
+      type: object
+      required: [weekday, kind, title, rest, exercises]
+      properties:
+        weekday: { type: integer, minimum: 1, maximum: 7, description: ISO — Monday 1, Sunday 7. }
+        kind:
+          type: string
+          description: A sport code from the same dictionary the profile uses, or "rest".
+        title: { type: string, maxLength: 120 }
+        rest:
+          type: boolean
+          description: |
+            Stated separately rather than derived from kind: the client draws a
+            rest day differently and should not have to know the string. A rest
+            day is a row, not a missing one — "we rest on Wednesday" is a
+            decision and has to be visible.
+        exercises:
+          type: array
+          items: { $ref: '#/components/schemas/PlanExercise' }
+
+    PlanDayInput:
+      type: object
+      required: [kind]
+      properties:
+        weekday: { type: integer, minimum: 1, maximum: 7 }
+        kind: { type: string }
+        title: { type: string, maxLength: 120 }
+        exercises:
+          type: array
+          maxItems: 20
+          items:
+            type: object
+            required: [exerciseId, targetSets, repMin, repMax]
+            properties:
+              exerciseId: { type: string }
+              targetSets: { type: integer, minimum: 1, maximum: 20 }
+              repMin: { type: integer, minimum: 1, maximum: 100 }
+              repMax: { type: integer, minimum: 1, maximum: 100 }
+              note: { type: string, maxLength: 200 }
+
+    Plan:
+      type: object
+      required: [id, name, origin, createdAt, days]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string, maxLength: 120 }
+        origin:
+          type: string
+          enum: [template, custom]
+          description: Descriptive only. A generated plan is never treated as more authoritative than a hand-made one.
+        createdAt: { type: string, format: date-time }
+        days:
+          type: array
+          items: { $ref: '#/components/schemas/PlanDay' }
+
+    PlanState:
+      type: object
+      required: [plan]
+      properties:
+        plan:
+          allOf: [{ $ref: '#/components/schemas/Plan' }]
+          nullable: true
+
+    PlanInput:
+      type: object
+      required: [days]
+      properties:
+        name: { type: string, maxLength: 120 }
+        days:
+          type: array
+          items: { $ref: '#/components/schemas/PlanDayInput' }
+
+    PlanFromTemplate:
+      type: object
+      required: [template, exercises]
+      properties:
+        template: { type: string }
+        exercises:
+          type: array
+          minItems: 1
+          items: { type: string }
+
+    PlanTemplates:
+      type: object
+      required: [goal, items]
+      properties:
+        goal:
+          type: string
+          description: The goal the order was based on; empty when none is set.
+        items:
+          type: array
+          items:
+            type: object
+            required: [key, name, days, explanation]
+            properties:
+              key: { type: string }
+              name: { type: string }
+              goal: { type: string }
+              days: { type: integer }
+              explanation:
+                type: string
+                description: Why this week is being offered. A person choosing a plan is entitled to know.
+
+    WeekDay:
+      type: object
+      required: [date, weekday, workouts]
+      properties:
+        date: { type: string, format: date }
+        weekday: { type: integer, minimum: 1, maximum: 7 }
+        planned:
+          allOf: [{ $ref: '#/components/schemas/PlanDay' }]
+          nullable: true
+          description: Null when the plan says nothing about this weekday — which is not the same as a skipped day.
+        workouts:
+          type: array
+          description: What actually happened. Kept apart from the plan.
+          items:
+            type: object
+            required: [id, title, status]
+            properties:
+              id: { type: string }
+              title: { type: string }
+              status: { type: string }
+
+    Week:
+      type: object
+      required: [from, to, days, plannedSessions, completedSessions]
+      properties:
+        from: { type: string, format: date, description: Monday. }
+        to: { type: string, format: date, description: Sunday. }
+        plan:
+          allOf: [{ $ref: '#/components/schemas/Plan' }]
+          nullable: true
+        days:
+          type: array
+          items: { $ref: '#/components/schemas/WeekDay' }
+        plannedSessions: { type: integer, description: A count of rows, not a load score. }
+        completedSessions: { type: integer }
 
     ExerciseCode:
       type: object
