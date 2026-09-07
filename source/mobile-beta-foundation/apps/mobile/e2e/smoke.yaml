@@ -80,12 +80,20 @@ name: Петля беты
     id: "sports-option-strength"
 - assertVisible:
     id: "sports-priority-strength"
+# Список длиннее экрана, поэтому до кнопки нужно домотать. Раньше видов спорта
+# было два, теперь десять — тап «вслепую» уходил в пустоту.
+- scrollUntilVisible:
+    element:
+      id: "sports-continue"
+    direction: DOWN
 - tapOn:
     id: "sports-continue"
 
 # Ограничения: «ничего не беспокоит» — это ответ, а не пропуск шага.
-- assertVisible:
-    id: "restrictions-finish"
+- scrollUntilVisible:
+    element:
+      id: "restrictions-finish"
+    direction: DOWN
 - tapOn:
     id: "restrictions-finish"
 
@@ -156,6 +164,11 @@ name: Петля беты
     id: "recovery-stress-5"
 - tapOn:
     id: "recovery-soreness-4"
+# Пять шкал с подписями тоже не помещаются в один экран.
+- scrollUntilVisible:
+    element:
+      id: "recovery-submit"
+    direction: DOWN
 - tapOn:
     id: "recovery-submit"
 
@@ -168,8 +181,14 @@ name: Петля беты
     id: "readiness-component-sleepDuration"
 - assertVisible:
     id: "readiness-component-soreness"
-- assertVisible:
-    id: "readiness-suggestion-back-squat"
+- scrollUntilVisible:
+    element:
+      id: "readiness-suggestion-back-squat"
+    direction: DOWN
+- scrollUntilVisible:
+    element:
+      id: "readiness-home"
+    direction: DOWN
 - tapOn:
     id: "readiness-home"
 
