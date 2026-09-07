@@ -8,11 +8,20 @@ import type {
   ExerciseDictionary,
   ExercisePage,
   ExerciseQuery,
+  Goal,
+  GoalState,
   LogSetOutcome,
+  Onboarding,
+  Profile,
+  ProfilePatch,
   Progress,
   ProgressQuery,
+  Restriction,
+  RestrictionInput,
+  RestrictionPatch,
   Session,
   User,
+  UserSport,
   Workout,
   WorkoutDetail,
   WorkoutListQuery,
@@ -73,6 +82,16 @@ export type AuthClient = {
   listExercises: (query?: ExerciseQuery) => Promise<ApiResult<ExercisePage>>;
   getExercise: (exerciseId: string) => Promise<ApiResult<ExerciseCard>>;
   exerciseDictionaries: () => Promise<ApiResult<ExerciseDictionary[]>>;
+  profile: () => Promise<ApiResult<Profile>>;
+  updateProfile: (patch: ProfilePatch) => Promise<ApiResult<Profile>>;
+  goal: () => Promise<ApiResult<GoalState>>;
+  setGoal: (code: string) => Promise<ApiResult<{ goal: Goal; changed: boolean }>>;
+  sports: () => Promise<ApiResult<UserSport[]>>;
+  replaceSports: (items: UserSport[]) => Promise<ApiResult<UserSport[]>>;
+  restrictions: () => Promise<ApiResult<Restriction[]>>;
+  addRestriction: (input: RestrictionInput) => Promise<ApiResult<Restriction>>;
+  updateRestriction: (restrictionId: string, patch: RestrictionPatch) => Promise<ApiResult<Restriction>>;
+  onboarding: () => Promise<ApiResult<Onboarding>>;
 };
 
 const isUnauthorized = (error: ApiError): boolean => error.kind === "client" && error.status === 401;
@@ -208,6 +227,16 @@ export function createAuthClient(options: AuthClientOptions): AuthClient {
       authorized((token) => api.deleteSet(token, workoutId, setId, mutationId)),
     listExercises: (query) => authorized((token) => api.listExercises(token, query)),
     getExercise: (exerciseId) => authorized((token) => api.getExercise(token, exerciseId)),
-    exerciseDictionaries: () => authorized((token) => api.exerciseDictionaries(token))
+    exerciseDictionaries: () => authorized((token) => api.exerciseDictionaries(token)),
+    profile: () => authorized((token) => api.profile(token)),
+    updateProfile: (patch) => authorized((token) => api.updateProfile(token, patch)),
+    goal: () => authorized((token) => api.goal(token)),
+    setGoal: (code) => authorized((token) => api.setGoal(token, code)),
+    sports: () => authorized((token) => api.sports(token)),
+    replaceSports: (items) => authorized((token) => api.replaceSports(token, items)),
+    restrictions: () => authorized((token) => api.restrictions(token)),
+    addRestriction: (input) => authorized((token) => api.addRestriction(token, input)),
+    updateRestriction: (restrictionId, patch) => authorized((token) => api.updateRestriction(token, restrictionId, patch)),
+    onboarding: () => authorized((token) => api.onboarding(token))
   };
 }

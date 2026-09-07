@@ -52,7 +52,7 @@ var CodeKinds = []string{
 	CodeTrainingGoal,
 }
 
-// IsCodeKind reports whether kind is one of the ten dictionaries.
+// IsCodeKind reports whether kind is one of the known dictionaries.
 func IsCodeKind(kind string) bool {
 	for _, known := range CodeKinds {
 		if known == kind {

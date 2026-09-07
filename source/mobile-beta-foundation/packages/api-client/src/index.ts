@@ -44,7 +44,16 @@ export type {
   ExerciseQuery,
   ExerciseSafety,
   ExerciseSummary,
-  ExerciseTechnique
+  ExerciseTechnique,
+  Goal,
+  GoalState,
+  Onboarding,
+  Profile,
+  ProfilePatch,
+  Restriction,
+  RestrictionInput,
+  RestrictionPatch,
+  UserSport
 } from "./types.ts";
 
 export type { ApiError, ApiResult } from "./errors.ts";

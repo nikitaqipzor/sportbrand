@@ -249,7 +249,10 @@ export type ExerciseDictionaryKind =
   | "joint"
   | "goal_tag"
   | "difficulty"
-  | "laterality";
+  | "laterality"
+  // Словарь целей приходит тем же эндпоинтом: экран цели строит список из
+  // серверного словаря, а не из зашитого перечня, который разъедется.
+  | "training_goal";
 
 export type ExerciseDictionary = { kind: ExerciseDictionaryKind; items: ExerciseCode[] };
 
@@ -334,4 +337,96 @@ export type ExerciseQuery = {
   q?: string;
   limit?: number;
   cursor?: string;
+};
+
+/**
+ * Домен «Профиль и цели».
+ *
+ * Каждое поле профиля необязательно по отдельности: онбординг можно пройти
+ * наполовину, а вес указать через месяц. Поэтому `null` здесь означает «не
+ * указано» и рисуется прочерком, а не нулём и не выдуманным значением.
+ */
+export type Profile = {
+  displayName: string;
+  /** YYYY-MM-DD. */
+  birthDate: string | null;
+  birthYear: number | null;
+  /** Возраст считает сервер: клиент не знает его часового пояса. */
+  age: number | null;
+  sex: string | null;
+  heightCm: number | null;
+  weightKg: number | null;
+  timezone: string;
+  units: string;
+  updatedAt: string;
+};
+
+/**
+ * Частичное обновление профиля.
+ *
+ * Три состояния поля различаются намеренно: отсутствующий ключ не трогает
+ * значение, `null` его очищает, значение — ставит. Без этого «убрать вес» было
+ * бы неотличимо от «не упоминать вес».
+ */
+export type ProfilePatch = {
+  displayName?: string | null;
+  birthDate?: string | null;
+  birthYear?: number | null;
+  sex?: string | null;
+  heightCm?: number | null;
+  weightKg?: number | null;
+  timezone?: string | null;
+  units?: string | null;
+};
+
+export type Goal = { code: string; startedAt: string; endedAt: string | null };
+
+/** Действующая цель и вся история: смена цели — событие, а не перезапись. */
+export type GoalState = { current: Goal | null; history: Goal[] };
+
+export type UserSport = { code: string; priority: number };
+
+/**
+ * Ограничение — травма или проблемная зона словами самого человека.
+ * `severity` он подвинул на шкале 1–5 сам, `note` — его собственный текст.
+ * Это не диагноз, и приложение не вправе его так называть.
+ */
+export type Restriction = {
+  id: string;
+  bodyKind: string;
+  bodyCode: string;
+  side: string;
+  severity: number;
+  note: string;
+  active: boolean;
+  createdAt: string;
+  resolvedAt: string | null;
+};
+
+export type RestrictionInput = {
+  bodyKind: string;
+  bodyCode: string;
+  side?: string;
+  severity?: number;
+  note?: string;
+};
+
+export type RestrictionPatch = {
+  side?: string;
+  severity?: number;
+  note?: string;
+  /** false закрывает ограничение. Удаления нет: история травм — это история. */
+  active?: boolean;
+};
+
+/**
+ * Состояние онбординга считает сервер: «пройден» складывается из трёх сущностей,
+ * и повторять это правило на клиенте значит завести второй источник истины.
+ */
+export type Onboarding = {
+  goalSet: boolean;
+  sportsChosen: boolean;
+  restrictionsSeen: boolean;
+  profileStarted: boolean;
+  complete: boolean;
 };

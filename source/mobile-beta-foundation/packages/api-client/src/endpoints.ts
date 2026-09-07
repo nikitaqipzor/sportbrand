@@ -8,12 +8,21 @@ import type {
   ExerciseDictionary,
   ExercisePage,
   ExerciseQuery,
+  Goal,
+  GoalState,
   Health,
   LogSetOutcome,
+  Onboarding,
+  Profile,
+  ProfilePatch,
   Progress,
   ProgressQuery,
+  Restriction,
+  RestrictionInput,
+  RestrictionPatch,
   Session,
   User,
+  UserSport,
   Workout,
   WorkoutDetail,
   WorkoutListQuery,
@@ -72,6 +81,21 @@ export type ApiClient = {
   listExercises: (accessToken: string, query?: ExerciseQuery) => Promise<ApiResult<ExercisePage>>;
   getExercise: (accessToken: string, exerciseId: string) => Promise<ApiResult<ExerciseCard>>;
   exerciseDictionaries: (accessToken: string) => Promise<ApiResult<ExerciseDictionary[]>>;
+  profile: (accessToken: string) => Promise<ApiResult<Profile>>;
+  updateProfile: (accessToken: string, patch: ProfilePatch) => Promise<ApiResult<Profile>>;
+  goal: (accessToken: string) => Promise<ApiResult<GoalState>>;
+  /**
+   * Повтор уже действующей цели возвращает changed: false. Экран обязан
+   * различать это от смены: история не должна показывать событие, которого
+   * не было.
+   */
+  setGoal: (accessToken: string, code: string) => Promise<ApiResult<{ goal: Goal; changed: boolean }>>;
+  sports: (accessToken: string) => Promise<ApiResult<UserSport[]>>;
+  replaceSports: (accessToken: string, items: UserSport[]) => Promise<ApiResult<UserSport[]>>;
+  restrictions: (accessToken: string) => Promise<ApiResult<Restriction[]>>;
+  addRestriction: (accessToken: string, input: RestrictionInput) => Promise<ApiResult<Restriction>>;
+  updateRestriction: (accessToken: string, restrictionId: string, patch: RestrictionPatch) => Promise<ApiResult<Restriction>>;
+  onboarding: (accessToken: string) => Promise<ApiResult<Onboarding>>;
 };
 
 /**
@@ -376,6 +400,112 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
       );
       if (!result.ok) return fail(result.error);
       return ok(Array.isArray(result.value.body.dictionaries) ? result.value.body.dictionaries : []);
+    },
+
+    profile: async (accessToken) => {
+      const result = asObject<Profile>(
+        await http.request({ method: "GET", path: "/profile", headers: bearer(accessToken) })
+      );
+      return result.ok ? ok(result.value.body) : fail(result.error);
+    },
+
+    // PATCH передаётся ровно как собран: ключ, которого нет в объекте, до
+    // сервера не доедет, а явный null доедет и очистит поле. Никакой нормализации.
+    updateProfile: async (accessToken, patch) => {
+      const result = asObject<Profile>(
+        await http.request({ method: "PATCH", path: "/profile", body: patch, headers: bearer(accessToken), retry: false })
+      );
+      return result.ok ? ok(result.value.body) : fail(result.error);
+    },
+
+    goal: async (accessToken) => {
+      const result = asObject<GoalState>(
+        await http.request({ method: "GET", path: "/profile/goal", headers: bearer(accessToken) })
+      );
+      if (!result.ok) return fail(result.error);
+      const body = result.value.body;
+      return ok({ current: body.current ?? null, history: Array.isArray(body.history) ? body.history : [] });
+    },
+
+    // 201 — цель сменилась, 200 — это та же цель. Различие видно только по
+    // коду ответа, поэтому 200 приходится принимать явно.
+    setGoal: async (accessToken, code) => {
+      const result = asObject<Goal>(
+        await http.request({
+          method: "PUT",
+          path: "/profile/goal",
+          body: { code },
+          headers: bearer(accessToken),
+          retry: false
+        })
+      );
+      if (!result.ok) return fail(result.error);
+      return ok({ goal: result.value.body, changed: result.value.status === 201 });
+    },
+
+    sports: async (accessToken) => {
+      const result = asObject<{ items?: UserSport[] }>(
+        await http.request({ method: "GET", path: "/profile/sports", headers: bearer(accessToken) })
+      );
+      if (!result.ok) return fail(result.error);
+      return ok(Array.isArray(result.value.body.items) ? result.value.body.items : []);
+    },
+
+    replaceSports: async (accessToken, items) => {
+      const result = asObject<{ items?: UserSport[] }>(
+        await http.request({
+          method: "PUT",
+          path: "/profile/sports",
+          body: { items },
+          headers: bearer(accessToken),
+          retry: false
+        })
+      );
+      if (!result.ok) return fail(result.error);
+      return ok(Array.isArray(result.value.body.items) ? result.value.body.items : []);
+    },
+
+    restrictions: async (accessToken) => {
+      const result = asObject<{ items?: Restriction[] }>(
+        await http.request({ method: "GET", path: "/profile/restrictions", headers: bearer(accessToken) })
+      );
+      if (!result.ok) return fail(result.error);
+      return ok(Array.isArray(result.value.body.items) ? result.value.body.items : []);
+    },
+
+    // Добавление не ретраится: у него нет ключа идемпотентности, и повтор
+    // после обрыва завёл бы вторую запись о той же травме.
+    addRestriction: async (accessToken, input) => {
+      const result = asObject<Restriction>(
+        await http.request({
+          method: "POST",
+          path: "/profile/restrictions",
+          body: input,
+          headers: bearer(accessToken),
+          retry: false
+        })
+      );
+      return result.ok ? ok(result.value.body) : fail(result.error);
+    },
+
+    updateRestriction: async (accessToken, restrictionId, patch) => {
+      const result = asObject<Restriction>(
+        await http.request({
+          method: "PATCH",
+          path: `/profile/restrictions/${encodeURIComponent(restrictionId)}`,
+          body: patch,
+          headers: bearer(accessToken),
+          retry: false
+        })
+      );
+      return result.ok ? ok(result.value.body) : fail(result.error);
+    },
+
+    onboarding: async (accessToken) => {
+      const result = asObject<Onboarding>(
+        await http.request({ method: "GET", path: "/onboarding", headers: bearer(accessToken) })
+      );
+      return result.ok ? ok(result.value.body) : fail(result.error);
     },
 
     progress: async (accessToken, query = {}) => {

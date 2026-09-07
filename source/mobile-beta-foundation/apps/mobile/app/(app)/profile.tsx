@@ -4,6 +4,8 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 
 import { readApiConfig } from "../../src/config/env.ts";
 import { useAuth } from "../../src/features/auth/auth-context.tsx";
+import { orDash, SEX_LABELS, type SexAnswer } from "../../src/features/profile/basics-form.ts";
+import { useCodes, useGoal, useProfile, useRestrictions, useSports } from "../../src/features/profile/use-profile.ts";
 import { ConfirmDialog } from "../../src/features/workout/confirm-dialog.tsx";
 import { useSyncStatus } from "../../src/features/workout/use-workout.ts";
 import type { CrashRecord } from "../../src/platform/diagnostics/crash-log.ts";
@@ -15,6 +17,12 @@ export default function ProfileScreen() {
   const { session, signOut } = useAuth();
   const router = useRouter();
   const sync = useSyncStatus();
+  const { profile } = useProfile();
+  const goal = useGoal();
+  const sports = useSports();
+  const restrictions = useRestrictions();
+  const goalCodes = useCodes("training_goal");
+  const sportCodes = useCodes("sport");
   const [confirmSignOut, setConfirmSignOut] = useState(false);
   const [crashes, setCrashes] = useState<CrashRecord[]>([]);
 
@@ -104,11 +112,99 @@ export default function ProfileScreen() {
         )}
       </View>
 
+      {/* Всё, что человек рассказал о себе. Незаполненное показано прочерком:
+          выдуманное значение здесь было бы враньём о его теле. */}
+      <View style={styles.card}>
+        <Text style={styles.kicker}>О СЕБЕ</Text>
+        <Text testID="profile-display-name" style={styles.muted}>
+          Имя: {orDash(profile?.displayName ?? null)}
+        </Text>
+        <Text testID="profile-age" style={styles.muted}>
+          Возраст: {orDash(profile?.age ?? null)}
+        </Text>
+        <Text testID="profile-sex" style={styles.muted}>
+          Пол: {profile?.sex ? (SEX_LABELS[profile.sex as SexAnswer] ?? profile.sex) : "—"}
+        </Text>
+        <Text testID="profile-height" style={styles.muted}>
+          Рост: {orDash(profile?.heightCm ?? null, " см")}
+        </Text>
+        <Text testID="profile-weight" style={styles.muted}>
+          Вес: {orDash(profile?.weightKg ?? null, " кг")}
+        </Text>
+        <Pressable
+          testID="profile-edit-basics"
+          accessibilityRole="button"
+          style={styles.secondary}
+          onPress={() => router.push("/basics")}
+        >
+          <Text style={styles.secondaryText}>Изменить</Text>
+        </Pressable>
+      </View>
+
+      <View style={styles.card}>
+        <Text style={styles.kicker}>ЦЕЛЬ</Text>
+        <Text testID="profile-goal" style={styles.muted}>
+          {goal.current
+            ? (goalCodes.items.find((code) => code.code === goal.current?.code)?.nameRu ?? goal.current.code)
+            : "Не выбрана"}
+        </Text>
+        {/* Прошлые цели — не мусор: по ним видно, как менялись задачи. */}
+        {goal.history.length > 1 ? (
+          <Text testID="profile-goal-history" style={styles.muted}>
+            Целей за всё время: {goal.history.length}
+          </Text>
+        ) : null}
+        <Pressable
+          testID="profile-edit-goal"
+          accessibilityRole="button"
+          style={styles.secondary}
+          onPress={() => router.push("/goal")}
+        >
+          <Text style={styles.secondaryText}>Изменить</Text>
+        </Pressable>
+      </View>
+
+      <View style={styles.card}>
+        <Text style={styles.kicker}>ВИДЫ СПОРТА</Text>
+        <Text testID="profile-sports" style={styles.muted}>
+          {sports.items.length === 0
+            ? "Не выбраны"
+            : sports.items
+                .map((sport) => sportCodes.items.find((code) => code.code === sport.code)?.nameRu ?? sport.code)
+                .join(" · ")}
+        </Text>
+        <Pressable
+          testID="profile-edit-sports"
+          accessibilityRole="button"
+          style={styles.secondary}
+          onPress={() => router.push("/sports")}
+        >
+          <Text style={styles.secondaryText}>Изменить</Text>
+        </Pressable>
+      </View>
+
+      <View style={styles.card}>
+        <Text style={styles.kicker}>ОГРАНИЧЕНИЯ</Text>
+        <Text testID="profile-restrictions" style={styles.muted}>
+          {restrictions.active.length === 0
+            ? "Ничего не отмечено"
+            : `Действующих: ${restrictions.active.length}`}
+        </Text>
+        <Pressable
+          testID="profile-edit-restrictions"
+          accessibilityRole="button"
+          style={styles.secondary}
+          onPress={() => router.push("/restrictions")}
+        >
+          <Text style={styles.secondaryText}>Изменить</Text>
+        </Pressable>
+      </View>
+
       <View style={styles.card}>
         <Text style={styles.kicker}>ПОКА НЕДОСТУПНО</Text>
         <Text testID="profile-pending-sections" style={styles.muted}>
-          Цели и виды спорта, ограничения, устройства и подписка появятся вместе
-          с соответствующими разделами.
+          Питание, устройства и подписка появятся вместе с соответствующими
+          разделами.
         </Text>
       </View>
 
