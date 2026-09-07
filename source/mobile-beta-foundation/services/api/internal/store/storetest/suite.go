@@ -52,6 +52,15 @@ func Run(t *testing.T, newStore Factory) {
 	t.Run("CheckInHistoryIsNewestFirst", func(t *testing.T) { testCheckInHistoryIsNewestFirst(t, newStore) })
 	t.Run("CheckInIgnoresTimeOfDay", func(t *testing.T) { testCheckInIgnoresTimeOfDay(t, newStore) })
 
+	// Домен «План».
+	t.Run("PlanKeepsOneActiveAndArchivesTheRest", func(t *testing.T) { testPlanKeepsOneActiveAndArchivesTheRest(t, newStore) })
+	t.Run("PlanIsUserScoped", func(t *testing.T) { testPlanIsUserScoped(t, newStore) })
+	t.Run("PlanDayIsReplacedWhole", func(t *testing.T) { testPlanDayIsReplacedWhole(t, newStore) })
+	t.Run("PlanDayCanBeAdded", func(t *testing.T) { testPlanDayCanBeAdded(t, newStore) })
+	t.Run("PlanRefusesImpossibleDays", func(t *testing.T) { testPlanRefusesImpossibleDays(t, newStore) })
+	t.Run("PlanCannotNameAnUnknownExercise", func(t *testing.T) { testPlanCannotNameAnUnknownExercise(t, newStore) })
+	t.Run("ArchivedPlanStaysReadableAsHistory", func(t *testing.T) { testArchivedPlanStaysReadableAsHistory(t, newStore) })
+
 	// Correcting and removing a logged set, and naming a workout afterwards.
 	t.Run("SetCorrectionIsIdempotent", func(t *testing.T) { testSetCorrectionIsIdempotent(t, newStore) })
 	t.Run("ConcurrentCorrectionAppliesOnce", func(t *testing.T) { testConcurrentCorrectionAppliesOnce(t, newStore) })

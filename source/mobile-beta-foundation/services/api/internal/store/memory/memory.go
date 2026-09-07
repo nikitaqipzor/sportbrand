@@ -52,6 +52,10 @@ type Store struct {
 	sports       []store.UserSport
 	restrictions map[string]store.UserRestriction
 
+	// Программы тренировок. Список, а не карта по пользователю: архивированный
+	// план остаётся, потому что по нему уже тренировались.
+	plans []store.TrainingPlan
+
 	// Чек-ины восстановления. Ключ — (пользователь, календарный день):
 	// одно утро на человека в день, повторный ответ исправляет тот же.
 	checkIns map[checkInKey]store.RecoveryCheckIn

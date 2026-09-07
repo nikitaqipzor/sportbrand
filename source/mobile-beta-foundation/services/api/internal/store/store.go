@@ -393,6 +393,27 @@ type Store interface {
 	// stays in the history with ResolvedAt set.
 	UpdateUserRestriction(ctx context.Context, in RestrictionPatch) (UserRestriction, error)
 
+	// ActivePlan returns the plan in force with its days and exercises, or
+	// ErrNotFound when the athlete has none. A plan and its days are read
+	// together because a day without its exercises is not a plan anybody can
+	// follow, and two round trips could observe the list mid-edit.
+	ActivePlan(ctx context.Context, userID string) (TrainingPlan, error)
+	// CreatePlan archives the plan in force and stores a new one, whole.
+	//
+	// Replacing rather than editing is deliberate: "one active plan" is an
+	// invariant a partial unique index guarantees, and a plan that is edited in
+	// place would let a session be started against a half-written week.
+	CreatePlan(ctx context.Context, userID, name, origin string, days []PlanDayInput, at time.Time) (TrainingPlan, error)
+	// ReplacePlanDay rewrites one day of the plan in force, exercises and all.
+	// The builder screen edits a whole day at once, and an ordered list is not
+	// a set of independent rows: applying it piecewise would let the day pass
+	// through states that are not valid plans. A day belonging to somebody
+	// else's plan is ErrNotFound.
+	ReplacePlanDay(ctx context.Context, userID, planID string, in PlanDayInput, at time.Time) (PlanDay, error)
+	// ArchivePlan ends the plan in force. Archiving never deletes: sessions
+	// were done against it.
+	ArchivePlan(ctx context.Context, userID, planID string, at time.Time) error
+
 	// SaveRecoveryCheckIn records the morning check-in for one local day.
 	//
 	// One day holds one check-in: answering again replaces the answers rather
