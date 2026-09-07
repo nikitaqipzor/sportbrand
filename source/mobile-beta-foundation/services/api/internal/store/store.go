@@ -393,6 +393,19 @@ type Store interface {
 	// stays in the history with ResolvedAt set.
 	UpdateUserRestriction(ctx context.Context, in RestrictionPatch) (UserRestriction, error)
 
+	// CreateSportSession records one session outside the gym.
+	//
+	// The client generates the identifier, so a repeat of a request whose
+	// answer never arrived returns the stored row with created=false rather
+	// than a second session — the same rule the workout write follows, and for
+	// the same reason: a session can be logged at the poolside with no signal.
+	CreateSportSession(ctx context.Context, in SportSession) (saved SportSession, created bool, err error)
+	// ListSportSessions returns the caller's sessions, newest first.
+	ListSportSessions(ctx context.Context, userID string, filter SportSessionFilter) ([]SportSession, error)
+	// SportTotals sums the caller's sessions per sport over a window. Every
+	// number is a sum of stored rows; nothing is estimated.
+	SportTotals(ctx context.Context, userID string, from, to time.Time) ([]SportTotal, error)
+
 	// ActivePlan returns the plan in force with its days and exercises, or
 	// ErrNotFound when the athlete has none. A plan and its days are read
 	// together because a day without its exercises is not a plan anybody can

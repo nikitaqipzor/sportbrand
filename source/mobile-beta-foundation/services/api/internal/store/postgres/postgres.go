@@ -353,3 +353,15 @@ func isCode(err error, code string) bool {
 	var pgErr *pgconn.PgError
 	return errors.As(err, &pgErr) && pgErr.Code == code
 }
+
+// pgErrConstraint names the constraint a violation was raised on, empty when
+// the error is not a PostgreSQL error. It is what lets a caller tell two
+// foreign keys on the same table apart — "no such user" and "no such code" are
+// different answers.
+func pgErrConstraint(err error) string {
+	var pgErr *pgconn.PgError
+	if errors.As(err, &pgErr) {
+		return pgErr.ConstraintName
+	}
+	return ""
+}

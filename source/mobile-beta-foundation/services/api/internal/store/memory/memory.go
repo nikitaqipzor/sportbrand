@@ -56,6 +56,11 @@ type Store struct {
 	// план остаётся, потому что по нему уже тренировались.
 	plans []store.TrainingPlan
 
+	// Тренировки вне зала. Ключ — идентификатор, который придумал клиент:
+	// повтор запроса, ответа на который он не увидел, обязан вернуть ту же
+	// запись, а не завести вторую.
+	sportSessions map[string]store.SportSession
+
 	// Чек-ины восстановления. Ключ — (пользователь, календарный день):
 	// одно утро на человека в день, повторный ответ исправляет тот же.
 	checkIns map[checkInKey]store.RecoveryCheckIn
@@ -91,6 +96,7 @@ func New() *Store {
 		profiles:      map[string]store.Profile{},
 		restrictions:  map[string]store.UserRestriction{},
 		checkIns:      map[checkInKey]store.RecoveryCheckIn{},
+		sportSessions: map[string]store.SportSession{},
 		now:           time.Now,
 	}
 }

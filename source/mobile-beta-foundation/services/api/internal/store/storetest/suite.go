@@ -61,6 +61,15 @@ func Run(t *testing.T, newStore Factory) {
 	t.Run("PlanCannotNameAnUnknownExercise", func(t *testing.T) { testPlanCannotNameAnUnknownExercise(t, newStore) })
 	t.Run("ArchivedPlanStaysReadableAsHistory", func(t *testing.T) { testArchivedPlanStaysReadableAsHistory(t, newStore) })
 
+	// Домен «Другие виды спорта».
+	t.Run("SportSessionIsIdempotent", func(t *testing.T) { testSportSessionIsIdempotent(t, newStore) })
+	t.Run("SportSessionRejectsImpossibleValues", func(t *testing.T) { testSportSessionRejectsImpossibleValues(t, newStore) })
+	t.Run("SportSessionNeedsAKnownSport", func(t *testing.T) { testSportSessionNeedsAKnownSport(t, newStore) })
+	t.Run("SportSessionsAreUserScoped", func(t *testing.T) { testSportSessionsAreUserScoped(t, newStore) })
+	t.Run("SportTotalsSumOnlyWhatWasStated", func(t *testing.T) { testSportTotalsSumOnlyWhatWasStated(t, newStore) })
+	t.Run("SportSessionsFilterByDateAndSport", func(t *testing.T) { testSportSessionsFilterByDateAndSport(t, newStore) })
+	t.Run("ShotAccuracyIsDerived", func(t *testing.T) { testShotAccuracyIsDerived(t, newStore) })
+
 	// Correcting and removing a logged set, and naming a workout afterwards.
 	t.Run("SetCorrectionIsIdempotent", func(t *testing.T) { testSetCorrectionIsIdempotent(t, newStore) })
 	t.Run("ConcurrentCorrectionAppliesOnce", func(t *testing.T) { testConcurrentCorrectionAppliesOnce(t, newStore) })

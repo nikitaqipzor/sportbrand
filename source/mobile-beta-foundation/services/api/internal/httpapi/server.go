@@ -174,6 +174,12 @@ func (s *Server) routes() http.Handler {
 	register("GET "+base+"/plan/templates", s.authenticated(s.handlePlanTemplates))
 	register("POST "+base+"/plan/from-template", s.authenticated(s.handleCreatePlanFromTemplate))
 	register("GET "+base+"/week", s.authenticated(s.handleWeek))
+
+	// Тренировки вне зала. Запись идемпотентна по идентификатору клиента: у
+	// бортика бассейна связи обычно нет, и повтор не должен заводить вторую.
+	register("POST "+base+"/sport-sessions", s.authenticated(s.handleCreateSportSession))
+	register("GET "+base+"/sport-sessions", s.authenticated(s.handleListSportSessions))
+	register("GET "+base+"/sport-totals", s.authenticated(s.handleSportTotals))
 	register("POST "+base+"/workouts/{workoutId}/sets", s.authenticated(s.handleLogSet))
 	register("GET "+base+"/workouts/{workoutId}/sets", s.authenticated(s.handleListSets))
 	register("PATCH "+base+"/workouts/{workoutId}/sets/{setId}", s.authenticated(s.handleUpdateSet))
