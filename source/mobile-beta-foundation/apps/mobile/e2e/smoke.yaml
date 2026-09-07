@@ -87,8 +87,8 @@ name: Петля беты
 # --- Сегодня ---------------------------------------------------------------
 - assertVisible:
     id: "today-start-workout"
-# Готовность не считается — экран обязан говорить это прямо, а не показывать
-# правдоподобное число.
+# Ответов о самочувствии ещё не было, поэтому готовности нет, и экран обязан
+# говорить это словами, а не показывать правдоподобное число.
 - assertVisible:
     id: "today-readiness-absent"
 
@@ -122,7 +122,9 @@ name: Петля беты
 - assertVisible:
     id: "summary-total-sets"
 
-# --- Прогресс --------------------------------------------------------------
+# --- Восстановление и готовность -------------------------------------------
+# Готовность обязана быть посчитанной по ответам и изменить работу, а не
+# просто появиться на экране. Здесь это и проверяется на устройстве.
 - tapOn:
     id: "summary-open-progress"
 - assertVisible:
@@ -130,9 +132,49 @@ name: Петля беты
 - tapOn:
     id: "progress-home"
 
-# --- История ---------------------------------------------------------------
+# До ответов готовности нет — экран говорит это словами, а не нулём.
 - assertVisible:
-    id: "today-open-history"
+    id: "today-readiness-absent"
+- tapOn:
+    id: "today-readiness"
+
+# Тяжёлое утро: мало сна, нет сил, стресс, болит.
+- assertVisible:
+    id: "recovery-sleep-4"
+- tapOn:
+    id: "recovery-sleep-4"
+- tapOn:
+    id: "recovery-sleep-quality-2"
+- tapOn:
+    id: "recovery-energy-2"
+- tapOn:
+    id: "recovery-stress-5"
+- tapOn:
+    id: "recovery-soreness-4"
+- tapOn:
+    id: "recovery-submit"
+
+# Балл разбирается на слагаемые: без них число нечем проверить.
+- extendedWaitUntil:
+    visible:
+      id: "readiness-score"
+    timeout: 20000
+- assertVisible:
+    id: "readiness-component-sleepDuration"
+- assertVisible:
+    id: "readiness-component-soreness"
+- assertVisible:
+    id: "readiness-suggestion-back-squat"
+- tapOn:
+    id: "readiness-home"
+
+# И главное: на «Сегодня» видно, что тренировка изменена.
+- assertVisible:
+    id: "today-readiness-score"
+- assertVisible:
+    id: "today-readiness-adjusted"
+
+# --- История ---------------------------------------------------------------
 - tapOn:
     id: "today-open-history"
 - assertVisible:

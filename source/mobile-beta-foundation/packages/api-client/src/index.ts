@@ -45,6 +45,9 @@ export type {
   ExerciseSafety,
   ExerciseSummary,
   ExerciseTechnique,
+  CheckIn,
+  CheckInHistoryEntry,
+  CheckInInput,
   Goal,
   GoalState,
   Onboarding,
@@ -52,7 +55,14 @@ export type {
   ProfilePatch,
   Restriction,
   RestrictionInput,
+  Readiness,
+  ReadinessBand,
+  ReadinessComponent,
+  ReadinessComponentKey,
+  ReadinessDecision,
   RestrictionPatch,
+  Suggestion,
+  Today,
   UserSport
 } from "./types.ts";
 

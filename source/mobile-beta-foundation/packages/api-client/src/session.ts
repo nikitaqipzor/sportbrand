@@ -7,6 +7,9 @@ import type {
   ExerciseCard,
   ExerciseDictionary,
   ExercisePage,
+  CheckIn,
+  CheckInHistoryEntry,
+  CheckInInput,
   ExerciseQuery,
   Goal,
   GoalState,
@@ -20,6 +23,7 @@ import type {
   RestrictionInput,
   RestrictionPatch,
   Session,
+  Today,
   User,
   UserSport,
   Workout,
@@ -92,6 +96,10 @@ export type AuthClient = {
   addRestriction: (input: RestrictionInput) => Promise<ApiResult<Restriction>>;
   updateRestriction: (restrictionId: string, patch: RestrictionPatch) => Promise<ApiResult<Restriction>>;
   onboarding: () => Promise<ApiResult<Onboarding>>;
+  checkIn: (date?: string) => Promise<ApiResult<Today>>;
+  saveCheckIn: (input: CheckInInput) => Promise<ApiResult<{ today: Today; created: boolean }>>;
+  checkInHistory: (limit?: number) => Promise<ApiResult<CheckInHistoryEntry[]>>;
+  today: (date?: string) => Promise<ApiResult<Today>>;
 };
 
 const isUnauthorized = (error: ApiError): boolean => error.kind === "client" && error.status === 401;
@@ -237,6 +245,10 @@ export function createAuthClient(options: AuthClientOptions): AuthClient {
     restrictions: () => authorized((token) => api.restrictions(token)),
     addRestriction: (input) => authorized((token) => api.addRestriction(token, input)),
     updateRestriction: (restrictionId, patch) => authorized((token) => api.updateRestriction(token, restrictionId, patch)),
-    onboarding: () => authorized((token) => api.onboarding(token))
+    onboarding: () => authorized((token) => api.onboarding(token)),
+    checkIn: (date) => authorized((token) => api.checkIn(token, date)),
+    saveCheckIn: (input) => authorized((token) => api.saveCheckIn(token, input)),
+    checkInHistory: (limit) => authorized((token) => api.checkInHistory(token, limit)),
+    today: (date) => authorized((token) => api.today(token, date))
   };
 }

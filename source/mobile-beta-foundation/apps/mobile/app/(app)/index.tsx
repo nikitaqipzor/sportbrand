@@ -1,11 +1,14 @@
 import { useRouter } from "expo-router";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
 
 import { readApiConfig } from "../../src/config/env.ts";
 import { useAuth } from "../../src/features/auth/auth-context.tsx";
 import { newWorkoutId } from "../../src/features/workout/new-workout-id.ts";
 import { totalCompletedSets } from "../../src/features/workout/active-workout.ts";
 import { useResumableWorkout, useSyncStatus } from "../../src/features/workout/use-workout.ts";
+import { localDay } from "../../src/features/readiness/local-day.ts";
+import { useToday } from "../../src/features/readiness/use-readiness.ts";
+import { BAND_TITLES } from "../../src/features/readiness/wording.ts";
 
 const api = readApiConfig();
 
@@ -16,6 +19,8 @@ export default function TodayScreen() {
   // Приложение могли закрыть посреди тренировки: снимок пережил перезапуск,
   // и вернуться в неё важнее, чем начать новую поверх (П3).
   const { workout: unfinished } = useResumableWorkout();
+  const { today, loading: todayLoading } = useToday(localDay());
+  const readiness = today?.readiness ?? null;
 
   const email = session?.user.email ?? "";
 
@@ -28,16 +33,42 @@ export default function TodayScreen() {
       </Text>
 
       {/* Здесь была «ГОТОВНОСТЬ 78» и «сон снизил интенсивность на 5%» —
-          числа, которых никто не считал: домена готовности на сервере нет.
-          Правдоподобная подделка в фитнес-приложении опаснее пустого места:
-          по такому числу человек планирует нагрузку. Вернётся настоящей,
-          когда появится домен готовности и восстановления. */}
-      <View style={styles.card}>
+          числа, которых никто не считал. Теперь число настоящее: оно
+          посчитано по ответам самого человека и разбирается на слагаемые на
+          экране готовности. Пока ответов нет — нет и числа. */}
+      <Pressable
+        testID="today-readiness"
+        accessibilityRole="button"
+        style={styles.card}
+        onPress={() => router.push(readiness ? "/readiness" : "/recovery")}
+      >
         <Text style={styles.kicker}>ГОТОВНОСТЬ</Text>
-        <Text testID="today-readiness-absent" style={styles.muted}>
-          Пока не считаем. Появится, когда подключим сон и восстановление.
-        </Text>
-      </View>
+        {todayLoading && !readiness ? <ActivityIndicator testID="today-readiness-spinner" /> : null}
+        {!todayLoading && !readiness ? (
+          <Text testID="today-readiness-absent" style={styles.muted}>
+            Не посчитана: сегодня вы ещё не отвечали. Пять вопросов — и появится.
+          </Text>
+        ) : null}
+        {readiness ? (
+          <>
+            <Text testID="today-readiness-score" style={styles.readinessScore}>
+              {readiness.score}
+            </Text>
+            <Text testID="today-readiness-band" style={styles.readinessBand}>
+              {BAND_TITLES[readiness.decision.band]}
+            </Text>
+            {today?.adjusted ? (
+              <Text testID="today-readiness-adjusted" style={styles.muted}>
+                Сегодняшняя работа изменена — посмотреть, что именно
+              </Text>
+            ) : (
+              <Text testID="today-readiness-unchanged" style={styles.muted}>
+                Тренировку не меняем
+              </Text>
+            )}
+          </>
+        ) : null}
+      </Pressable>
 
       <View style={styles.card}>
         <Text style={styles.kicker}>СИНХРОНИЗАЦИЯ</Text>
@@ -141,6 +172,8 @@ const styles = StyleSheet.create({
   score: { fontSize: 56, fontWeight: "800", color: "#151918" },
   resumeTitle: { fontSize: 22, fontWeight: "800", color: "#151918" },
   warn: { fontWeight: "700", color: "#C64B2C" },
+  readinessScore: { fontSize: 44, fontWeight: "800", color: "#151918" },
+  readinessBand: { fontSize: 16, fontWeight: "700", color: "#151918" },
   muted: { color: "#59615D" },
   action: {
     minHeight: 52,

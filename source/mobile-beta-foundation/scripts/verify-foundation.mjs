@@ -123,16 +123,32 @@ if (existsSync(path("services/api/api/openapi.yaml"))) {
 // 7. Экран не показывает выдуманное число.
 //
 // «Готовность 78» и «сон снизил интенсивность на 5%» жили на экране «Сегодня»,
-// хотя домена готовности не существует. В фитнес-приложении правдоподобная
+// хотя домена готовности не существовало. В фитнес-приложении правдоподобная
 // подделка опаснее пустого места: по такому числу человек планирует нагрузку.
-// Проверка держит правило, пока домен не появится по-настоящему.
+//
+// Домен появился (Э4), и число на экране теперь настоящее — но правило то же:
+// балл приходит с сервера и только вместе со слагаемыми. Поэтому проверка
+// запрещает литерал в разметке готовности и требует, чтобы экран умел сказать
+// «не посчитана».
 const fabricated = [
   { file: "apps/mobile/app/(app)/index.tsx", pattern: /<Text style={styles.score}>\s*\d/, what: "готовность подставным числом" },
-  { file: "apps/mobile/app/(app)/index.tsx", pattern: /Сон снизил/, what: "выдуманное объяснение готовности" }
+  { file: "apps/mobile/app/(app)/index.tsx", pattern: /testID="today-readiness-score"[^>]*>\s*\{?\s*\d/, what: "готовность литералом" },
+  { file: "apps/mobile/app/(app)/index.tsx", pattern: /Сон снизил/, what: "выдуманное объяснение готовности" },
+  { file: "apps/mobile/app/(app)/readiness.tsx", pattern: /testID="readiness-score"[^>]*>\s*\{?\s*\d/, what: "готовность литералом" }
 ];
 for (const { file, pattern, what } of fabricated) {
   if (!existsSync(path(file))) continue;
   check(!pattern.test(read(file)), `${file} must not render ${what}`);
+}
+
+// Пустое состояние обязано существовать в обоих экранах: без ответов
+// готовности нет, и это надо говорить словами, а не нулём.
+for (const [file, marker] of [
+  ["apps/mobile/app/(app)/index.tsx", "today-readiness-absent"],
+  ["apps/mobile/app/(app)/readiness.tsx", "readiness-absent"]
+]) {
+  if (!existsSync(path(file))) continue;
+  check(read(file).includes(marker), `${file} must keep the "не посчитана" state (${marker})`);
 }
 
 // 8. Нативные пакеты совпадают с версиями, которые ожидает Expo SDK.

@@ -430,3 +430,89 @@ export type Onboarding = {
   profileStarted: boolean;
   complete: boolean;
 };
+
+/**
+ * Домен «Готовность и восстановление».
+ *
+ * Балл приходит только вместе со слагаемыми: без них его нечем проверить, а
+ * непроверяемое число — это то, по чему человек планирует нагрузку. Экран
+ * обязан уметь показать, из чего собрана готовность, и что именно она изменила.
+ */
+export type CheckIn = {
+  /** Локальный день человека, YYYY-MM-DD. */
+  date: string;
+  sleepHours: number;
+  sleepQuality: number;
+  energy: number;
+  /** Выше — хуже. Инверсию делает сервер, один раз. */
+  stress: number;
+  /** Выше — хуже. */
+  soreness: number;
+  note: string;
+  updatedAt: string;
+};
+
+export type CheckInInput = {
+  date?: string;
+  sleepHours: number;
+  sleepQuality: number;
+  energy: number;
+  stress: number;
+  soreness: number;
+  note?: string;
+};
+
+export type ReadinessComponentKey = "sleepDuration" | "sleepQuality" | "energy" | "stress" | "soreness";
+
+/** Вклад одного ответа в балл, в единицах самого балла. */
+export type ReadinessComponent = {
+  key: ReadinessComponentKey;
+  answer: number;
+  points: number;
+  maxPoints: number;
+};
+
+export type ReadinessBand = "full" | "steady" | "easier" | "light" | "rest";
+
+export type ReadinessDecision = {
+  band: ReadinessBand;
+  /** Множитель рабочего веса. Ноль в день отдыха: отдых — это отсутствие нагрузки. */
+  intensityFactor: number;
+  setFactor: number;
+  /**
+   * Ответ, который сам по себе ограничил день. Пусто, когда полоса пришла из
+   * балла. Если ограничение сработало, экран обязан назвать причину.
+   */
+  cap?: string;
+};
+
+export type Readiness = {
+  score: number;
+  components: ReadinessComponent[];
+  decision: ReadinessDecision;
+};
+
+/** Упражнение из прошлой тренировки с применённой правкой. */
+export type Suggestion = {
+  exerciseId: string;
+  /** Что было на самом деле в прошлый раз. Факт из журнала, не оценка. */
+  previousWeightKg: number;
+  previousSets: number;
+  suggestedWeightKg: number;
+  suggestedSets: number;
+  changed: boolean;
+};
+
+export type Today = {
+  date: string;
+  /** null — утро не заполнено. Это состояние, а не ошибка. */
+  checkIn: CheckIn | null;
+  /** null — готовность не считалась. Экран показывает это словами, а не числом. */
+  readiness: Readiness | null;
+  session: { workoutId: string; completedAt: string } | null;
+  /** Изменила ли готовность сегодняшнюю работу на самом деле. */
+  adjusted: boolean;
+  suggestions: Suggestion[];
+};
+
+export type CheckInHistoryEntry = { checkIn: CheckIn; score: number; band: ReadinessBand };

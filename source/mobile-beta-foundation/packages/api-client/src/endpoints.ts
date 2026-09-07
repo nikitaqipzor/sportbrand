@@ -8,6 +8,9 @@ import type {
   ExerciseDictionary,
   ExercisePage,
   ExerciseQuery,
+  CheckIn,
+  CheckInHistoryEntry,
+  CheckInInput,
   Goal,
   GoalState,
   Health,
@@ -21,6 +24,7 @@ import type {
   RestrictionInput,
   RestrictionPatch,
   Session,
+  Today,
   User,
   UserSport,
   Workout,
@@ -96,6 +100,16 @@ export type ApiClient = {
   addRestriction: (accessToken: string, input: RestrictionInput) => Promise<ApiResult<Restriction>>;
   updateRestriction: (accessToken: string, restrictionId: string, patch: RestrictionPatch) => Promise<ApiResult<Restriction>>;
   onboarding: (accessToken: string) => Promise<ApiResult<Onboarding>>;
+  /** Утро одного дня. Незаполненное отвечает 200 с checkIn: null. */
+  checkIn: (accessToken: string, date?: string) => Promise<ApiResult<Today>>;
+  /**
+   * Записать или исправить утро. changed различает «день появился в истории»
+   * (201) и «день изменился» (200) — по коду ответа это единственный признак.
+   */
+  saveCheckIn: (accessToken: string, input: CheckInInput) => Promise<ApiResult<{ today: Today; created: boolean }>>;
+  checkInHistory: (accessToken: string, limit?: number) => Promise<ApiResult<CheckInHistoryEntry[]>>;
+  /** Готовность и тренировка, которую она изменила, одним ответом. */
+  today: (accessToken: string, date?: string) => Promise<ApiResult<Today>>;
 };
 
 /**
@@ -114,6 +128,26 @@ function queryString(params: Record<string, string | number | string[] | undefin
   }
   const rendered = search.toString();
   return rendered ? `?${rendered}` : "";
+}
+
+
+/**
+ * Приводит ответ /today к форме, в которой отсутствие данных выражено явно.
+ *
+ * Ключевое здесь — readiness: undefined и null обязаны стать null, а не
+ * «нулевой готовностью». Балл ноль означает «человек ответил и ему очень
+ * плохо»; отсутствие балла означает «он не отвечал». Спутать эти два состояния
+ * — ровно та ошибка, из-за которой из прототипа вырезали «ГОТОВНОСТЬ 78».
+ */
+function normalizeToday(body: Today): Today {
+  return {
+    date: typeof body.date === "string" ? body.date : "",
+    checkIn: body.checkIn ?? null,
+    readiness: body.readiness ?? null,
+    session: body.session ?? null,
+    adjusted: body.adjusted === true,
+    suggestions: Array.isArray(body.suggestions) ? body.suggestions : []
+  };
 }
 
 /**
@@ -506,6 +540,52 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
         await http.request({ method: "GET", path: "/onboarding", headers: bearer(accessToken) })
       );
       return result.ok ? ok(result.value.body) : fail(result.error);
+    },
+
+    checkIn: async (accessToken, date) => {
+      const result = asObject<Today>(
+        await http.request({
+          method: "GET",
+          path: `/recovery/check-in${queryString({ date })}`,
+          headers: bearer(accessToken)
+        })
+      );
+      return result.ok ? ok(normalizeToday(result.value.body)) : fail(result.error);
+    },
+
+    // Не ретраится: повтор после обрыва перезаписал бы утро ответами, которые
+    // человек, возможно, уже успел исправить с другого устройства.
+    saveCheckIn: async (accessToken, input) => {
+      const result = asObject<Today>(
+        await http.request({
+          method: "PUT",
+          path: "/recovery/check-in",
+          body: input,
+          headers: bearer(accessToken),
+          retry: false
+        })
+      );
+      if (!result.ok) return fail(result.error);
+      return ok({ today: normalizeToday(result.value.body), created: result.value.status === 201 });
+    },
+
+    checkInHistory: async (accessToken, limit) => {
+      const result = asObject<{ items?: CheckInHistoryEntry[] }>(
+        await http.request({
+          method: "GET",
+          path: `/recovery/history${queryString({ limit })}`,
+          headers: bearer(accessToken)
+        })
+      );
+      if (!result.ok) return fail(result.error);
+      return ok(Array.isArray(result.value.body.items) ? result.value.body.items : []);
+    },
+
+    today: async (accessToken, date) => {
+      const result = asObject<Today>(
+        await http.request({ method: "GET", path: `/today${queryString({ date })}`, headers: bearer(accessToken) })
+      );
+      return result.ok ? ok(normalizeToday(result.value.body)) : fail(result.error);
     },
 
     progress: async (accessToken, query = {}) => {
