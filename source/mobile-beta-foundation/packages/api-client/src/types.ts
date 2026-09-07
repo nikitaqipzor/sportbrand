@@ -313,8 +313,44 @@ export type ExerciseSafety = {
   injuryNotes: string;
 };
 
-export type ExerciseProgramming = Record<string, unknown>;
-export type ExerciseMedia = Record<string, unknown>;
+/**
+ * Блок D мастер-шаблона: сколько упражнения назначать.
+ *
+ * Каждое число необязательно, и отсутствующее означает «в источнике не
+ * указано». Подставлять вместо него типичное значение нельзя: по такому
+ * диапазону человек берёт вес и считает подходы.
+ */
+export type ExerciseProgramming = {
+  volumeType: string;
+  setsMin: number | null;
+  setsMax: number | null;
+  repsMin: number | null;
+  repsMax: number | null;
+  durationMinSeconds: number | null;
+  durationMaxSeconds: number | null;
+  distanceMinMeters: number | null;
+  distanceMaxMeters: number | null;
+  cyclesMin: number | null;
+  cyclesMax: number | null;
+  restSeconds: number | null;
+  intensityType: string;
+  intensityMin: number | null;
+  intensityMax: number | null;
+  stopCondition: string;
+};
+
+/** Блок F: медиа. Пусто у всех записей — своих съёмок у продукта пока нет. */
+export type ExerciseMedia = {
+  mainAssetId: string;
+  phaseAssetIds: string[];
+  muscleLayerAssetId: string;
+  animationAssetId: string;
+  videoUrl: string;
+  cameraView: string;
+  altText: string;
+  mediaRights: string;
+  techniqueVersion: string;
+};
 
 export type ExerciseCard = ExerciseSummary & {
   technique: ExerciseTechnique;

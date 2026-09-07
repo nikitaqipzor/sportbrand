@@ -93,6 +93,15 @@ export default function ExerciseScreen() {
             )}
           </View>
 
+          <Pressable
+            testID="exercise-open-technique"
+            accessibilityRole="button"
+            style={styles.secondary}
+            onPress={() => router.push(`/technique/${card.id}`)}
+          >
+            <Text style={styles.secondaryText}>Техника подробно</Text>
+          </Pressable>
+
           {card.difficulty ? (
             <Text testID="exercise-difficulty" style={styles.kicker}>
               УРОВЕНЬ · {card.difficulty}
