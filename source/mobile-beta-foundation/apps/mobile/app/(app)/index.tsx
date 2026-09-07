@@ -108,6 +108,15 @@ export default function TodayScreen() {
       ) : null}
 
       <Pressable
+        testID="today-open-nutrition"
+        accessibilityRole="button"
+        style={styles.secondary}
+        onPress={() => router.push("/nutrition")}
+      >
+        <Text style={styles.secondaryText}>Питание</Text>
+      </Pressable>
+
+      <Pressable
         testID="today-open-sports"
         accessibilityRole="button"
         style={styles.secondary}

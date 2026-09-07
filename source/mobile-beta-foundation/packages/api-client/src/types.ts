@@ -656,3 +656,62 @@ export type SportTotal = {
 };
 
 export type SportTotals = { from: string; to: string; items: SportTotal[] };
+
+/**
+ * Домен «Питание».
+ *
+ * Базы продуктов нет, и калорийность съеденного никто не придумывает. null в
+ * числах значит «человек не знает» — это не ноль: ноль калорий утверждение, и
+ * почти всегда ложное.
+ */
+export type MealSlot = "breakfast" | "lunch" | "dinner" | "snack";
+
+export type Meal = {
+  id: string;
+  date: string;
+  slot: MealSlot;
+  title: string;
+  kcal: number | null;
+  proteinG: number | null;
+  fatG: number | null;
+  carbsG: number | null;
+  note: string;
+};
+
+export type MealInput = {
+  id: string;
+  date?: string;
+  slot: MealSlot;
+  title: string;
+  kcal?: number | null;
+  proteinG?: number | null;
+  fatG?: number | null;
+  carbsG?: number | null;
+  note?: string;
+};
+
+export type NutritionTotals = {
+  kcal: number;
+  proteinG: number;
+  fatG: number;
+  carbsG: number;
+  entries: number;
+  /** По скольким записям сложен итог: без этого он читался бы как весь день. */
+  entriesWithNumbers: number;
+};
+
+/** Расход в покое — не цель. Формула названа, входы перечислены. */
+export type RestingEnergy = {
+  kcal: number;
+  formula: string;
+  inputs: Record<string, number>;
+};
+
+export type NutritionDay = {
+  date: string;
+  meals: Meal[];
+  waterMl: number;
+  totals: NutritionTotals;
+  /** null, пока в профиле нет роста, веса, возраста и пола. */
+  restingEnergy: RestingEnergy | null;
+};

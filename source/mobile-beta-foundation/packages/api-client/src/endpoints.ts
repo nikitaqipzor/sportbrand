@@ -13,6 +13,9 @@ import type {
   CheckInInput,
   Goal,
   GoalState,
+  Meal,
+  MealInput,
+  NutritionDay,
   Health,
   LogSetOutcome,
   Onboarding,
@@ -142,6 +145,11 @@ export type ApiClient = {
   archivePlan: (accessToken: string) => Promise<ApiResult<void>>;
   /** Неделя: план и журнал раздельно. */
   week: (accessToken: string, date?: string) => Promise<ApiResult<Week>>;
+  /** День питания: что записано и сколько выпито. */
+  nutrition: (accessToken: string, date?: string) => Promise<ApiResult<NutritionDay>>;
+  addMeal: (accessToken: string, input: MealInput) => Promise<ApiResult<{ meal: Meal; created: boolean }>>;
+  deleteMeal: (accessToken: string, entryId: string) => Promise<ApiResult<void>>;
+  setWater: (accessToken: string, waterMl: number, date?: string) => Promise<ApiResult<NutritionDay>>;
   /**
    * Записать занятие вне зала. created различает «занятие появилось» (201) и
    * «это был повтор» (200) — у бортика бассейна связи обычно нет.
@@ -189,6 +197,32 @@ function normalizeToday(body: Today): Today {
     session: body.session ?? null,
     adjusted: body.adjusted === true,
     suggestions: Array.isArray(body.suggestions) ? body.suggestions : []
+  };
+}
+
+
+/**
+ * Приводит день питания к форме, где отсутствие данных выражено явно.
+ *
+ * restingEnergy обязан остаться null, а не превратиться в ноль: ноль калорий
+ * в покое — невозможное число, и показывать его вместо «посчитать нечем»
+ * значило бы соврать.
+ */
+function normalizeNutrition(body: NutritionDay): NutritionDay {
+  const totals = body.totals ?? {
+    kcal: 0,
+    proteinG: 0,
+    fatG: 0,
+    carbsG: 0,
+    entries: 0,
+    entriesWithNumbers: 0
+  };
+  return {
+    date: typeof body.date === "string" ? body.date : "",
+    meals: Array.isArray(body.meals) ? body.meals : [],
+    waterMl: typeof body.waterMl === "number" ? body.waterMl : 0,
+    totals,
+    restingEnergy: body.restingEnergy ?? null
   };
 }
 
@@ -797,6 +831,55 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
         to: body.to ?? "",
         items: Array.isArray(body.items) ? body.items : []
       });
+    },
+
+    nutrition: async (accessToken, date) => {
+      const result = asObject<NutritionDay>(
+        await http.request({
+          method: "GET",
+          path: `/nutrition${queryString({ date })}`,
+          headers: bearer(accessToken)
+        })
+      );
+      return result.ok ? ok(normalizeNutrition(result.value.body)) : fail(result.error);
+    },
+
+    // Ретраи безопасны: идентификатор придумал клиент, и повтор вернёт ту же
+    // запись, а не вторую порцию.
+    addMeal: async (accessToken, input) => {
+      const result = asObject<Meal>(
+        await http.request({
+          method: "POST",
+          path: "/nutrition/meals",
+          body: input,
+          headers: bearer(accessToken)
+        })
+      );
+      if (!result.ok) return fail(result.error);
+      return ok({ meal: result.value.body, created: result.value.status === 201 });
+    },
+
+    deleteMeal: async (accessToken, entryId) => {
+      const result = await http.request({
+        method: "DELETE",
+        path: `/nutrition/meals/${encodeURIComponent(entryId)}`,
+        headers: bearer(accessToken),
+        retry: false
+      });
+      return result.ok ? ok(undefined) : fail(result.error);
+    },
+
+    // Вода заменяется целиком, поэтому повтор безопасен по построению.
+    setWater: async (accessToken, waterMl, date) => {
+      const result = asObject<NutritionDay>(
+        await http.request({
+          method: "PUT",
+          path: "/nutrition/water",
+          body: { waterMl, date },
+          headers: bearer(accessToken)
+        })
+      );
+      return result.ok ? ok(normalizeNutrition(result.value.body)) : fail(result.error);
     },
 
     progress: async (accessToken, query = {}) => {

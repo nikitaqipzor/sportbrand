@@ -13,6 +13,9 @@ import type {
   ExerciseQuery,
   Goal,
   GoalState,
+  Meal,
+  MealInput,
+  NutritionDay,
   LogSetOutcome,
   Onboarding,
   Plan,
@@ -124,6 +127,10 @@ export type AuthClient = {
    * не должны пережить аккаунт, которому они принадлежали.
    */
   deleteAccount: (password: string) => Promise<ApiResult<void>>;
+  nutrition: (date?: string) => Promise<ApiResult<NutritionDay>>;
+  addMeal: (input: MealInput) => Promise<ApiResult<{ meal: Meal; created: boolean }>>;
+  deleteMeal: (entryId: string) => Promise<ApiResult<void>>;
+  setWater: (waterMl: number, date?: string) => Promise<ApiResult<NutritionDay>>;
 };
 
 const isUnauthorized = (error: ApiError): boolean => error.kind === "client" && error.status === 401;
@@ -285,6 +292,10 @@ export function createAuthClient(options: AuthClientOptions): AuthClient {
     logSportSession: (input) => authorized((token) => api.logSportSession(token, input)),
     sportSessions: (query) => authorized((token) => api.sportSessions(token, query)),
     sportTotals: (query) => authorized((token) => api.sportTotals(token, query)),
+    nutrition: (date) => authorized((token) => api.nutrition(token, date)),
+    addMeal: (input) => authorized((token) => api.addMeal(token, input)),
+    deleteMeal: (entryId) => authorized((token) => api.deleteMeal(token, entryId)),
+    setWater: (waterMl, date) => authorized((token) => api.setWater(token, waterMl, date)),
     deleteAccount: async (password) => {
       const result = await authorized((token) => api.deleteAccount(token, password));
       if (result.ok) {
