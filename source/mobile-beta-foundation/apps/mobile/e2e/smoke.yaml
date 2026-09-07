@@ -209,6 +209,13 @@ name: Петля беты
     id: "today-readiness-adjusted"
 
 # --- История ---------------------------------------------------------------
+# «Сегодня» прокручивается: кнопок на нём тринадцать, и нижние на телефоне
+# лежат за краем экрана. Тапать по тому, что не видно, нельзя — сначала
+# доскроллить, как это делает человек.
+- scrollUntilVisible:
+    element:
+      id: "today-open-history"
+    direction: DOWN
 - tapOn:
     id: "today-open-history"
 - assertVisible:
@@ -218,6 +225,10 @@ name: Петля беты
 
 # --- Выход -----------------------------------------------------------------
 # Данные ушедшего пользователя обязаны исчезнуть с устройства (находка H1).
+- scrollUntilVisible:
+    element:
+      id: "today-open-profile"
+    direction: DOWN
 - tapOn:
     id: "today-open-profile"
 - assertVisible:
@@ -228,6 +239,12 @@ name: Петля беты
     id: "profile-goal"
 - assertVisible:
     id: "profile-sports"
+# В профиле выход тоже уехал вниз: над ним появились разделы питания,
+# устройств и подписки.
+- scrollUntilVisible:
+    element:
+      id: "profile-sign-out"
+    direction: DOWN
 - tapOn:
     id: "profile-sign-out"
 - tapOn:
