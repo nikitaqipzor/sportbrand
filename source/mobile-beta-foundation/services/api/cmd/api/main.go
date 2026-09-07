@@ -416,7 +416,12 @@ var migrationsAppliedAtStart int
 func openStore(ctx context.Context, cfg config.Config, log *slog.Logger, runMigrations bool) (store.Store, error) {
 	if cfg.Driver == config.DriverMemory {
 		log.Warn("using the in-memory store: all data is lost on restart")
-		return memory.New(), nil
+		mem := memory.New()
+		// The vocabulary a real database gets from its migrations. Without it
+		// the onboarding would have nothing to offer on this driver, and the
+		// E2E run — which uses it — would meet an empty goal screen.
+		mem.SeedProductVocabulary()
+		return mem, nil
 	}
 
 	pg, err := postgres.Open(ctx, cfg.DatabaseURL)

@@ -36,6 +36,54 @@ name: Петля беты
 - tapOn:
     id: "sign-up-submit"
 
+# --- Онбординг -------------------------------------------------------------
+# Новый аккаунт попадает сюда автоматически: онбординг не пройден. Сценарий
+# проходит все пять шагов, потому что до «Сегодня» иначе не добраться, — и
+# заодно это единственная проверка, что экраны отрисовались на устройстве.
+- extendedWaitUntil:
+    visible:
+      id: "welcome-title"
+    timeout: 30000
+- takeScreenshot: 02-onboarding
+- tapOn:
+    id: "welcome-start"
+
+# О себе: заполняем одно поле. Остальные можно оставить пустыми — это и есть
+# обещание экрана, и оно должно выполняться.
+- assertVisible:
+    id: "basics-name"
+- tapOn:
+    id: "basics-name"
+- inputText: "E2E"
+- hideKeyboard
+- tapOn:
+    id: "basics-continue"
+
+# Цель: список приходит из серверного словаря, а не зашит в приложение.
+# Пустой экран здесь означал бы, что словарь не доехал.
+- assertVisible:
+    id: "goal-option-get-stronger"
+- tapOn:
+    id: "goal-option-get-stronger"
+- tapOn:
+    id: "goal-continue"
+
+# Виды спорта: порядок выбора — приоритет, и первый подписан «Основной».
+- assertVisible:
+    id: "sports-option-strength"
+- tapOn:
+    id: "sports-option-strength"
+- assertVisible:
+    id: "sports-priority-strength"
+- tapOn:
+    id: "sports-continue"
+
+# Ограничения: «ничего не беспокоит» — это ответ, а не пропуск шага.
+- assertVisible:
+    id: "restrictions-finish"
+- tapOn:
+    id: "restrictions-finish"
+
 # --- Сегодня ---------------------------------------------------------------
 - assertVisible:
     id: "today-start-workout"
@@ -98,6 +146,12 @@ name: Петля беты
     id: "today-open-profile"
 - assertVisible:
     id: "profile-email"
+# То, что человек указал в онбординге, обязано быть видно в профиле:
+# иначе анкета была бессмысленной.
+- assertVisible:
+    id: "profile-goal"
+- assertVisible:
+    id: "profile-sports"
 - tapOn:
     id: "profile-sign-out"
 - tapOn:

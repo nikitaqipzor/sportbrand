@@ -86,6 +86,27 @@ func New() *Store {
 	}
 }
 
+// SeedProductVocabulary writes the goal, sport and joint codes a PostgreSQL
+// database gets from its migrations.
+//
+// New leaves the store empty on purpose: the conformance suite runs the same
+// tests against memory and PostgreSQL, and PostgreSQL starts each subtest with
+// a truncated dictionary. Pre-seeding in New would make the two stores disagree
+// in exactly the way that suite exists to catch. A server, on the other hand,
+// must ask the same onboarding questions whichever driver it was started with,
+// so it calls this explicitly.
+func (s *Store) SeedProductVocabulary() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, code := range store.ProductVocabulary {
+		key := store.CodeKey{Kind: code.Kind, Code: code.Code}
+		if _, exists := s.exerciseCodes[key]; exists {
+			continue
+		}
+		s.exerciseCodes[key] = code
+	}
+}
+
 // SetClock overrides the clock; tests use it to make TTLs deterministic.
 func (s *Store) SetClock(now func() time.Time) {
 	s.mu.Lock()
