@@ -27,6 +27,10 @@ import type {
   RestrictionInput,
   RestrictionPatch,
   Session,
+  SportSession,
+  SportSessionInput,
+  SportSessionQuery,
+  SportTotals,
   Today,
   Week,
   User,
@@ -112,6 +116,9 @@ export type AuthClient = {
   replacePlanDay: (weekday: number, day: PlanDayInput) => Promise<ApiResult<PlanDay>>;
   archivePlan: () => Promise<ApiResult<void>>;
   week: (date?: string) => Promise<ApiResult<Week>>;
+  logSportSession: (input: SportSessionInput) => Promise<ApiResult<{ session: SportSession; created: boolean }>>;
+  sportSessions: (query?: SportSessionQuery) => Promise<ApiResult<SportSession[]>>;
+  sportTotals: (query?: { from?: string; to?: string }) => Promise<ApiResult<SportTotals>>;
 };
 
 const isUnauthorized = (error: ApiError): boolean => error.kind === "client" && error.status === 401;
@@ -269,6 +276,9 @@ export function createAuthClient(options: AuthClientOptions): AuthClient {
       authorized((token) => api.createPlanFromTemplate(token, template, exercises)),
     replacePlanDay: (weekday, day) => authorized((token) => api.replacePlanDay(token, weekday, day)),
     archivePlan: () => authorized((token) => api.archivePlan(token)),
-    week: (date) => authorized((token) => api.week(token, date))
+    week: (date) => authorized((token) => api.week(token, date)),
+    logSportSession: (input) => authorized((token) => api.logSportSession(token, input)),
+    sportSessions: (query) => authorized((token) => api.sportSessions(token, query)),
+    sportTotals: (query) => authorized((token) => api.sportTotals(token, query))
   };
 }

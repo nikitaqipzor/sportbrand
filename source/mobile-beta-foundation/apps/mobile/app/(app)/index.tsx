@@ -108,6 +108,15 @@ export default function TodayScreen() {
       ) : null}
 
       <Pressable
+        testID="today-open-sports"
+        accessibilityRole="button"
+        style={styles.secondary}
+        onPress={() => router.push("/sports")}
+      >
+        <Text style={styles.secondaryText}>Плавание, велосипед, площадка</Text>
+      </Pressable>
+
+      <Pressable
         testID="today-open-plan"
         accessibilityRole="button"
         style={styles.secondary}

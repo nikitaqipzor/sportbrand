@@ -599,3 +599,60 @@ export type Week = {
   plannedSessions: number;
   completedSessions: number;
 };
+
+/**
+ * Домен «Другие виды спорта».
+ *
+ * Здесь нет ни пульса, ни мощности, ни каденса, ни зон: датчиков у продукта
+ * нет, и любое такое число было бы выдумано. Только то, что человек ввёл сам.
+ */
+export type SportSession = {
+  id: string;
+  sport: string;
+  /** Локальный день человека. */
+  date: string;
+  durationMin: number;
+  /** Субъективная тяжесть 1–10. Не физиологический показатель. */
+  effort: number | null;
+  /** Метры: 650-метровый заплыв не должен превращаться в 0,65. */
+  distanceM: number | null;
+  poolLengthM: number | null;
+  shotsMade: number | null;
+  shotsAttempted: number | null;
+  /**
+   * Считается из двух чисел рядом, а не хранится. null — броски не считали;
+   * ноль означал бы «ни разу не попал», и это другое утверждение.
+   */
+  accuracy: number | null;
+  note: string;
+  createdAt: string;
+};
+
+export type SportSessionInput = {
+  id: string;
+  sport: string;
+  date?: string;
+  durationMin: number;
+  effort?: number;
+  distanceM?: number;
+  poolLengthM?: number;
+  shotsMade?: number;
+  shotsAttempted?: number;
+  note?: string;
+};
+
+export type SportSessionQuery = { sport?: string; from?: string; to?: string; limit?: number };
+
+export type SportTotal = {
+  sport: string;
+  sessions: number;
+  minutes: number;
+  distanceM: number;
+  /** По скольким занятиям сложена дистанция: без этого средняя врала бы. */
+  sessionsWithDistance: number;
+  shotsMade: number;
+  shotsAttempted: number;
+  accuracy: number | null;
+};
+
+export type SportTotals = { from: string; to: string; items: SportTotal[] };

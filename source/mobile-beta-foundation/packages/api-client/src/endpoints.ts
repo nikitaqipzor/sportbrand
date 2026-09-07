@@ -28,6 +28,10 @@ import type {
   RestrictionInput,
   RestrictionPatch,
   Session,
+  SportSession,
+  SportSessionInput,
+  SportSessionQuery,
+  SportTotals,
   Today,
   Week,
   User,
@@ -124,6 +128,16 @@ export type ApiClient = {
   archivePlan: (accessToken: string) => Promise<ApiResult<void>>;
   /** Неделя: план и журнал раздельно. */
   week: (accessToken: string, date?: string) => Promise<ApiResult<Week>>;
+  /**
+   * Записать занятие вне зала. created различает «занятие появилось» (201) и
+   * «это был повтор» (200) — у бортика бассейна связи обычно нет.
+   */
+  logSportSession: (
+    accessToken: string,
+    input: SportSessionInput
+  ) => Promise<ApiResult<{ session: SportSession; created: boolean }>>;
+  sportSessions: (accessToken: string, query?: SportSessionQuery) => Promise<ApiResult<SportSession[]>>;
+  sportTotals: (accessToken: string, query?: { from?: string; to?: string }) => Promise<ApiResult<SportTotals>>;
 };
 
 /**
@@ -705,6 +719,56 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
         days: Array.isArray(body.days) ? body.days.map((day) => ({ ...day, planned: day.planned ?? null })) : [],
         plannedSessions: body.plannedSessions ?? 0,
         completedSessions: body.completedSessions ?? 0
+      });
+    },
+
+    // Ретраи безопасны: идентификатор придумал клиент, и повтор возвращает
+    // ту же запись. Именно поэтому здесь, в отличие от прочих записей, они
+    // не отключены.
+    logSportSession: async (accessToken, input) => {
+      const result = asObject<SportSession>(
+        await http.request({
+          method: "POST",
+          path: "/sport-sessions",
+          body: input,
+          headers: bearer(accessToken)
+        })
+      );
+      if (!result.ok) return fail(result.error);
+      return ok({ session: result.value.body, created: result.value.status === 201 });
+    },
+
+    sportSessions: async (accessToken, query = {}) => {
+      const result = asObject<{ items?: SportSession[] }>(
+        await http.request({
+          method: "GET",
+          path: `/sport-sessions${queryString({
+            sport: query.sport,
+            from: query.from,
+            to: query.to,
+            limit: query.limit
+          })}`,
+          headers: bearer(accessToken)
+        })
+      );
+      if (!result.ok) return fail(result.error);
+      return ok(Array.isArray(result.value.body.items) ? result.value.body.items : []);
+    },
+
+    sportTotals: async (accessToken, query = {}) => {
+      const result = asObject<SportTotals>(
+        await http.request({
+          method: "GET",
+          path: `/sport-totals${queryString({ from: query.from, to: query.to })}`,
+          headers: bearer(accessToken)
+        })
+      );
+      if (!result.ok) return fail(result.error);
+      const body = result.value.body;
+      return ok({
+        from: body.from ?? "",
+        to: body.to ?? "",
+        items: Array.isArray(body.items) ? body.items : []
       });
     },
 
