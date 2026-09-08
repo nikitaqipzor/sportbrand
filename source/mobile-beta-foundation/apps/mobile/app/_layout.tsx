@@ -2,6 +2,7 @@ import { Stack, useRouter, useSegments } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { useEffect, useRef } from "react";
 import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
+import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 
 import { AuthProvider, useAuth } from "../src/features/auth/auth-context.tsx";
 import { shouldRouteToOnboarding } from "../src/features/auth/onboarding-gate.ts";
@@ -28,7 +29,9 @@ function AuthGate() {
 
   return (
     <>
-      <Stack screenOptions={{ headerShown: false }} />
+      <SafeAreaView style={styles.routeSafeArea} edges={["top", "bottom"]}>
+        <Stack screenOptions={{ headerShown: false }} />
+      </SafeAreaView>
       {status === "loading" ? (
         <View testID="auth-splash" style={styles.splash}>
           <ActivityIndicator color="#151918" />
@@ -83,16 +86,19 @@ export default function RootLayout() {
     // Граница снаружи провайдера: падение самого провайдера тоже обязано быть
     // поймано, иначе приложение просто исчезнет с экрана.
     <ErrorBoundary scope="root">
-      <AuthProvider>
-        <StatusBar style="auto" />
-        <AuthGate />
-        <OnboardingGate />
-      </AuthProvider>
+      <SafeAreaProvider>
+        <AuthProvider>
+          <StatusBar style="auto" />
+          <AuthGate />
+          <OnboardingGate />
+        </AuthProvider>
+      </SafeAreaProvider>
     </ErrorBoundary>
   );
 }
 
 const styles = StyleSheet.create({
+  routeSafeArea: { flex: 1, backgroundColor: "#FCFBF8" },
   splash: {
     ...StyleSheet.absoluteFillObject,
     alignItems: "center",

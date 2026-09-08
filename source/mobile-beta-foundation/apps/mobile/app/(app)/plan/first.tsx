@@ -100,6 +100,7 @@ export default function FirstPlanScreen() {
       <Pressable
         testID="first-plan-create"
         accessibilityRole="button"
+        accessibilityState={{ disabled: !chosen || exercises.length === 0 || plan.saving, busy: plan.saving }}
         disabled={!chosen || exercises.length === 0 || plan.saving}
         style={[styles.action, (!chosen || exercises.length === 0 || plan.saving) && styles.actionDisabled]}
         onPress={() => void build()}

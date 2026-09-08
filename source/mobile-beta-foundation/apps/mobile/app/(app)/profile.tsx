@@ -323,6 +323,7 @@ export default function ProfileScreen() {
             <Pressable
               testID="profile-delete-confirm"
               accessibilityRole="button"
+              accessibilityState={{ disabled: deletePending, busy: deletePending }}
               disabled={deletePending}
               style={styles.secondary}
               onPress={() => {

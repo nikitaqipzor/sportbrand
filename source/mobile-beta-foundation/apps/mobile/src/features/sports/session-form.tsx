@@ -235,6 +235,7 @@ export function SportSessionForm({ form }: { form: SportForm }) {
       <Pressable
         testID={`sport-${form.key}-save`}
         accessibilityRole="button"
+        accessibilityState={{ disabled: log.saving, busy: log.saving }}
         disabled={log.saving}
         style={[styles.action, log.saving && styles.actionDisabled]}
         onPress={() => void submit()}

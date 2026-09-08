@@ -193,6 +193,7 @@ export default function RestrictionsScreen() {
           <Pressable
             testID="restriction-save"
             accessibilityRole="button"
+            accessibilityState={{ disabled: restrictions.saving, busy: restrictions.saving }}
             disabled={restrictions.saving}
             style={[styles.action, restrictions.saving && styles.actionDisabled]}
             onPress={() => void add()}

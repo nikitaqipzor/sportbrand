@@ -243,6 +243,7 @@ export default function BuilderScreen() {
                   key={exercise.id}
                   testID={`builder-add-${exercise.id}`}
                   accessibilityRole="button"
+                  accessibilityState={{ disabled: alreadyIn.has(exercise.id) }}
                   disabled={alreadyIn.has(exercise.id)}
                   style={styles.secondary}
                   onPress={() => {
@@ -276,6 +277,7 @@ export default function BuilderScreen() {
       <Pressable
         testID="builder-save"
         accessibilityRole="button"
+        accessibilityState={{ disabled: plan.saving || !plan.plan || (!rest && rows.length === 0), busy: plan.saving }}
         disabled={plan.saving || !plan.plan || (!rest && rows.length === 0)}
         style={[styles.action, (plan.saving || !plan.plan || (!rest && rows.length === 0)) && styles.actionDisabled]}
         onPress={() => void save()}

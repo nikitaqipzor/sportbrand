@@ -159,6 +159,7 @@ export default function BasicsScreen() {
       <Pressable
         testID="basics-continue"
         accessibilityRole="button"
+        accessibilityState={{ disabled: saving, busy: saving }}
         disabled={saving}
         style={[styles.action, saving && styles.actionDisabled]}
         onPress={() => void submit()}

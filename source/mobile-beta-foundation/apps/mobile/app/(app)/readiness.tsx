@@ -152,6 +152,7 @@ export default function ReadinessScreen() {
           <Pressable
             testID="readiness-history-retry"
             accessibilityRole="button"
+            accessibilityState={{ disabled: history.loading, busy: history.loading }}
             style={styles.secondary}
             disabled={history.loading}
             onPress={() => void history.reload()}

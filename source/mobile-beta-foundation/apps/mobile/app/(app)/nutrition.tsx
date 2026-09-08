@@ -139,6 +139,7 @@ export default function NutritionScreen() {
             testID="nutrition-water-add"
             accessibilityRole="button"
             accessibilityLabel={`Добавить ${GLASS_ML} миллилитров`}
+            accessibilityState={{ disabled: nutrition.saving, busy: nutrition.saving }}
             style={[styles.chip, nutrition.saving && styles.chipDisabled]}
             disabled={nutrition.saving}
             onPress={() => {
@@ -150,6 +151,7 @@ export default function NutritionScreen() {
           <Pressable
             testID="nutrition-water-remove"
             accessibilityRole="button"
+            accessibilityState={{ disabled: nutrition.saving, busy: nutrition.saving }}
             style={[styles.chip, nutrition.saving && styles.chipDisabled]}
             disabled={nutrition.saving}
             onPress={() => void nutrition.adjustWater(-GLASS_ML)}
@@ -179,6 +181,7 @@ export default function NutritionScreen() {
                 testID={`nutrition-remove-${meal.id}`}
                 accessibilityRole="button"
                 accessibilityLabel={`Удалить запись ${meal.title}`}
+                accessibilityState={{ disabled: nutrition.saving, busy: nutrition.saving }}
                 style={[styles.chip, nutrition.saving && styles.chipDisabled]}
                 disabled={nutrition.saving}
                 onPress={() => void nutrition.removeMeal(meal.id)}
@@ -246,6 +249,7 @@ export default function NutritionScreen() {
           <Pressable
             testID="nutrition-form-save"
             accessibilityRole="button"
+            accessibilityState={{ disabled: nutrition.saving, busy: nutrition.saving }}
             disabled={nutrition.saving}
             style={[styles.action, nutrition.saving && styles.actionDisabled]}
             onPress={() => void submit()}

@@ -82,6 +82,7 @@ export function SetEditor({ testIDPrefix, set, busy, onDismiss, onSave }: SetEdi
           <Pressable
             testID={`${testIDPrefix}-save`}
             accessibilityRole="button"
+            accessibilityState={{ disabled: busy, busy }}
             style={styles.action}
             disabled={busy}
             onPress={async () => {
@@ -99,6 +100,7 @@ export function SetEditor({ testIDPrefix, set, busy, onDismiss, onSave }: SetEdi
           <Pressable
             testID={`${testIDPrefix}-cancel`}
             accessibilityRole="button"
+            accessibilityState={{ disabled: busy, busy }}
             style={styles.secondary}
             disabled={busy}
             onPress={onDismiss}

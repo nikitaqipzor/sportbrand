@@ -76,6 +76,7 @@ export default function GoalScreen() {
       <Pressable
         testID="goal-continue"
         accessibilityRole="button"
+        accessibilityState={{ disabled: !selected || goal.saving, busy: goal.saving }}
         disabled={!selected || goal.saving}
         style={[styles.action, (!selected || goal.saving) && styles.actionDisabled]}
         onPress={() => void submit()}

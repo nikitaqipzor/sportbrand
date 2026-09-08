@@ -87,6 +87,7 @@ export default function SportsScreen() {
       <Pressable
         testID="sports-continue"
         accessibilityRole="button"
+        accessibilityState={{ disabled: selected.length === 0 || sports.saving, busy: sports.saving }}
         disabled={selected.length === 0 || sports.saving}
         style={[styles.action, (selected.length === 0 || sports.saving) && styles.actionDisabled]}
         onPress={() => void submit()}

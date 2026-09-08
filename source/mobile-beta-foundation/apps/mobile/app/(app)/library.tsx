@@ -78,6 +78,7 @@ export default function LibraryScreen() {
           <Pressable
             testID="library-dictionaries-retry"
             accessibilityRole="button"
+            accessibilityState={{ disabled: dictionariesLoading, busy: dictionariesLoading }}
             style={styles.secondary}
             disabled={dictionariesLoading}
             onPress={() => void reloadDictionaries()}

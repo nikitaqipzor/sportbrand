@@ -192,6 +192,7 @@ export default function RecoveryScreen() {
       <Pressable
         testID="recovery-submit"
         accessibilityRole="button"
+        accessibilityState={{ disabled: state.saving, busy: state.saving }}
         disabled={state.saving}
         style={[styles.action, state.saving && styles.actionDisabled]}
         onPress={() => void submit()}
