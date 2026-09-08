@@ -42,3 +42,14 @@ test("phone content can scroll long screens without clipping them", async () => 
   assert.match(css, /\.phone-content\{[^}]*overflow-y:auto/);
   assert.match(css, /\.phone-content\{[^}]*overflow-x:hidden/);
 });
+
+test("maps all screen IDs to deep links with browser history navigation", async () => {
+  const page = await readFile(path.join(root, "app", "page.tsx"), "utf8");
+  const ids = [...page.matchAll(/\{ id: "([^"]+)", label:/g)].map((match) => match[1]);
+
+  assert.equal(ids.length, 26);
+  assert.equal(new Set(ids).size, 26);
+  assert.match(page, /window\.history\.pushState/);
+  assert.match(page, /window\.addEventListener\("popstate"/);
+  assert.match(page, /return `\/screens\/\$\{id\}`/);
+});

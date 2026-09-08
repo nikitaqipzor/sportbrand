@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, type CSSProperties } from "react";
+import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import {
   Activity, ArrowLeft, ArrowRight, Bike, Bot, CalendarDays, Check,
   ChevronRight, CircleUserRound, Clock3, Dumbbell, Flame, Footprints,
@@ -59,6 +59,19 @@ const groups: { label: string; icon: typeof Activity; items: ScreenItem[] }[] = 
 ];
 
 const flatScreens = groups.flatMap((group) => group.items);
+
+const screenIds = new Set(flatScreens.map((item) => item.id));
+
+function screenFromLocation(): ScreenId {
+  if (typeof window === "undefined") return "today";
+  const pathMatch = window.location.pathname.match(/^\/screens\/([^/]+)\/?$/);
+  const candidate = pathMatch?.[1] ?? new URLSearchParams(window.location.search).get("screen");
+  return candidate && screenIds.has(candidate as ScreenId) ? candidate as ScreenId : "today";
+}
+
+function screenUrl(id: ScreenId) {
+  return `/screens/${id}`;
+}
 
 function Header({ eyebrow, title, onBack, onMore }: { eyebrow: string; title: string; onBack?: () => void; onMore?: () => void }) {
   return <header className="app-header">
@@ -408,26 +421,31 @@ function ScreenCanvas({ screen, navigate, goBack, announce }: { screen: ScreenId
 }
 
 export default function Home() {
-  const [screen, setScreen] = useState<ScreenId>("today");
-  const [, setHistory] = useState<ScreenId[]>([]);
+  const [screen, setScreen] = useState<ScreenId>(screenFromLocation);
   const [message, setMessage] = useState("");
   const currentIndex = useMemo(() => flatScreens.findIndex((item) => item.id === screen), [screen]);
   const current = flatScreens[currentIndex];
+
+  useEffect(() => {
+    const handlePopState = () => {
+      setScreen(screenFromLocation());
+      setMessage("");
+    };
+    window.addEventListener("popstate", handlePopState);
+    return () => window.removeEventListener("popstate", handlePopState);
+  }, []);
+
   const goTo = (id: ScreenId) => {
     if (id === screen) return;
-    setHistory((items) => [...items, screen]);
+    window.history.pushState({ screen: id }, "", screenUrl(id));
     setScreen(id);
     setMessage("");
   };
   const goBack = () => {
-    setHistory((items) => {
-      const target = items.at(-1) ?? "today";
-      setScreen(target);
-      return items.slice(0, -1);
-    });
-    setMessage("");
+    if (window.history.length > 1) window.history.back();
+    else goTo("today");
   };
-  const selectScreen = (id: ScreenId) => { setScreen(id); setHistory([]); setMessage(""); };
+  const selectScreen = (id: ScreenId) => goTo(id);
   const previous = () => selectScreen(flatScreens[(currentIndex - 1 + flatScreens.length) % flatScreens.length].id);
   const next = () => selectScreen(flatScreens[(currentIndex + 1) % flatScreens.length].id);
 
