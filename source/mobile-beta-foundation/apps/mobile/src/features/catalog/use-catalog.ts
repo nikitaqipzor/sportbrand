@@ -130,29 +130,39 @@ export function useExerciseCard(exerciseId: string | undefined): ExerciseCardSta
   return { card, error, loading, reload };
 }
 
-export type DictionaryState = { dictionaries: ExerciseDictionary[]; loading: boolean };
+export type DictionaryState = {
+  dictionaries: ExerciseDictionary[];
+  loading: boolean;
+  error: ApiError | null;
+  reload: () => Promise<void>;
+};
 
 /** Фильтры строятся из справочников сервера, а не из зашитого списка. */
 export function useExerciseDictionaries(): DictionaryState {
   const { client, session } = useAuth();
   const [dictionaries, setDictionaries] = useState<ExerciseDictionary[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<ApiError | null>(null);
 
-  useEffect(() => {
-    let alive = true;
+  const reload = useCallback(async (): Promise<void> => {
     if (!session) {
       setLoading(false);
       return;
     }
-    void client.exerciseDictionaries().then((result) => {
-      if (!alive) return;
-      setLoading(false);
-      if (result.ok) setDictionaries(result.value);
-    });
-    return () => {
-      alive = false;
-    };
+    setLoading(true);
+    const result = await client.exerciseDictionaries();
+    setLoading(false);
+    if (result.ok) {
+      setDictionaries(result.value);
+      setError(null);
+    } else {
+      setError(result.error);
+    }
   }, [client, session]);
 
-  return { dictionaries, loading };
+  useEffect(() => {
+    void reload();
+  }, [reload]);
+
+  return { dictionaries, loading, error, reload };
 }

@@ -144,6 +144,23 @@ export default function ReadinessScreen() {
         </View>
       ) : null}
 
+      {history.error ? (
+        <View style={styles.card}>
+          <Text testID="readiness-history-error" style={styles.warn}>
+            Не удалось загрузить историю: {describeApiError(history.error)}
+          </Text>
+          <Pressable
+            testID="readiness-history-retry"
+            accessibilityRole="button"
+            style={styles.secondary}
+            disabled={history.loading}
+            onPress={() => void history.reload()}
+          >
+            <Text style={styles.secondaryText}>{history.loading ? "Загружаем…" : "Повторить"}</Text>
+          </Pressable>
+        </View>
+      ) : null}
+
       <Pressable
         testID="readiness-home"
         accessibilityRole="button"

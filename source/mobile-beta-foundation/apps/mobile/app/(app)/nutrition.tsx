@@ -7,7 +7,6 @@ import {
   emptyMeal,
   formatWater,
   GLASS_ML,
-  MAX_WATER_ML,
   MEAL_SLOTS,
   orDash,
   parseMeal,
@@ -140,10 +139,10 @@ export default function NutritionScreen() {
             testID="nutrition-water-add"
             accessibilityRole="button"
             accessibilityLabel={`Добавить ${GLASS_ML} миллилитров`}
-            style={styles.chip}
+            style={[styles.chip, nutrition.saving && styles.chipDisabled]}
+            disabled={nutrition.saving}
             onPress={() => {
-              const next = Math.min((day?.waterMl ?? 0) + GLASS_ML, MAX_WATER_ML);
-              void nutrition.setWater(next);
+              void nutrition.adjustWater(GLASS_ML);
             }}
           >
             <Text style={styles.chipText}>+ стакан</Text>
@@ -151,8 +150,9 @@ export default function NutritionScreen() {
           <Pressable
             testID="nutrition-water-remove"
             accessibilityRole="button"
-            style={styles.chip}
-            onPress={() => void nutrition.setWater(Math.max((day?.waterMl ?? 0) - GLASS_ML, 0))}
+            style={[styles.chip, nutrition.saving && styles.chipDisabled]}
+            disabled={nutrition.saving}
+            onPress={() => void nutrition.adjustWater(-GLASS_ML)}
           >
             <Text style={styles.chipText}>− стакан</Text>
           </Pressable>
@@ -179,7 +179,8 @@ export default function NutritionScreen() {
                 testID={`nutrition-remove-${meal.id}`}
                 accessibilityRole="button"
                 accessibilityLabel={`Удалить запись ${meal.title}`}
-                style={styles.chip}
+                style={[styles.chip, nutrition.saving && styles.chipDisabled]}
+                disabled={nutrition.saving}
                 onPress={() => void nutrition.removeMeal(meal.id)}
               >
                 <Text style={styles.chipText}>Убрать</Text>
@@ -303,6 +304,7 @@ const styles = StyleSheet.create({
     backgroundColor: "#fff"
   },
   chipText: { fontWeight: "700", color: "#59615D" },
+  chipDisabled: { opacity: 0.5 },
   input: {
     minHeight: 48,
     paddingHorizontal: 14,

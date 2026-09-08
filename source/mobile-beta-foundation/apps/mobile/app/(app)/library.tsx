@@ -8,7 +8,8 @@ import { useExerciseCatalog, useExerciseDictionaries } from "../../src/features/
 export default function LibraryScreen() {
   const router = useRouter();
   const feed = useExerciseCatalog();
-  const { dictionaries } = useExerciseDictionaries();
+  const { dictionaries, error: dictionariesError, loading: dictionariesLoading, reload: reloadDictionaries } =
+    useExerciseDictionaries();
   const [query, setQuery] = useState("");
 
   const sections = dictionaries.find((entry) => entry.kind === "section")?.items ?? [];
@@ -65,6 +66,23 @@ export default function LibraryScreen() {
           </Text>
           <Pressable testID="library-retry" accessibilityRole="button" style={styles.secondary} onPress={() => void feed.loadMore()}>
             <Text style={styles.secondaryText}>Повторить</Text>
+          </Pressable>
+        </View>
+      ) : null}
+
+      {dictionariesError ? (
+        <View style={styles.card}>
+          <Text testID="library-dictionaries-error" style={styles.warn}>
+            Не удалось загрузить фильтры: {describeApiError(dictionariesError)}
+          </Text>
+          <Pressable
+            testID="library-dictionaries-retry"
+            accessibilityRole="button"
+            style={styles.secondary}
+            disabled={dictionariesLoading}
+            onPress={() => void reloadDictionaries()}
+          >
+            <Text style={styles.secondaryText}>{dictionariesLoading ? "Загружаем…" : "Повторить"}</Text>
           </Pressable>
         </View>
       ) : null}

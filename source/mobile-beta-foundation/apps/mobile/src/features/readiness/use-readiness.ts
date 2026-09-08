@@ -110,6 +110,7 @@ export type CheckInHistoryState = {
   items: CheckInHistoryEntry[];
   loading: boolean;
   error: ApiError | null;
+  reload: () => Promise<void>;
 };
 
 export function useCheckInHistory(limit = 14): CheckInHistoryState {
@@ -118,22 +119,25 @@ export function useCheckInHistory(limit = 14): CheckInHistoryState {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<ApiError | null>(null);
 
-  useEffect(() => {
-    let alive = true;
+  const reload = useCallback(async (): Promise<void> => {
     if (!session) {
       setLoading(false);
       return;
     }
-    void client.checkInHistory(limit).then((result) => {
-      if (!alive) return;
-      setLoading(false);
-      if (result.ok) setItems(result.value);
-      else setError(result.error);
-    });
-    return () => {
-      alive = false;
-    };
+    setLoading(true);
+    const result = await client.checkInHistory(limit);
+    setLoading(false);
+    if (result.ok) {
+      setItems(result.value);
+      setError(null);
+    } else {
+      setError(result.error);
+    }
   }, [client, limit, session]);
 
-  return { items, loading, error };
+  useEffect(() => {
+    void reload();
+  }, [reload]);
+
+  return { items, loading, error, reload };
 }
