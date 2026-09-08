@@ -5,7 +5,7 @@ on:
     # Рабочие ветки проверяются по пушу, а не только через pull request:
     # после слияния PR ветка остаётся, PR исчезает, и работа на ней шла бы
     # вообще без проверки — что однажды уже случилось.
-    branches: [main, "claude/**"]
+    branches: [main, "claude/**", "codex/**"]
   pull_request:
   workflow_dispatch:
 
