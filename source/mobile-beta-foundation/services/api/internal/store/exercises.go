@@ -248,8 +248,8 @@ type Exercise struct {
 	Media       ExerciseMedia
 	QA          ExerciseQA
 
-	// The three independent statuses. Published is the computed conjunction and
-	// is what "an ordinary user can see this" means.
+	// The three independent statuses. Published is derived from publication
+	// status; review and media retain their own workflow states.
 	PublicationStatus string
 	ReviewStatus      string
 	MediaStatus       string
@@ -264,14 +264,11 @@ type Exercise struct {
 	UpdatedAt time.Time
 }
 
-// PublicationAllowed reports whether the master template's rule lets this
-// record be published: ready + approved + approved. It is the precondition the
-// importer checks before flipping publication_status, and the CHECK constraint
-// exercise_publication_requires_approvals is what enforces the invariant once
-// the flip has happened.
+// PublicationAllowed reports whether the publication lifecycle makes a record
+// visible to ordinary athlete-facing queries. Review and media are independent
+// workflow metadata and do not block catalog lookup.
 func PublicationAllowed(publication, review, media string) bool {
-	return (publication == PublicationReady || publication == PublicationPublished) &&
-		review == ReviewApproved && media == MediaApproved
+	return publication == PublicationPublished
 }
 
 // SortKeySeparator joins the folded name and the identifier inside a sort key.

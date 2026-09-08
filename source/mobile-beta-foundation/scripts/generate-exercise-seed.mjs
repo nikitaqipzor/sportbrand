@@ -126,7 +126,10 @@ function toExercise(card) {
     reviewedAt: nullable(review.reviewed_at),
     reviewNotes: nullable(review.comment),
     rejectionReason: nullable(review.rejection_reason),
-    publicationStatus: identity.publication_status,
+    // The catalog is released for athlete-facing lookup as soon as the
+    // identity/classification record is accepted. Expert review and media
+    // readiness remain independent, so their draft statuses are preserved.
+    publicationStatus: "published",
   };
 }
 

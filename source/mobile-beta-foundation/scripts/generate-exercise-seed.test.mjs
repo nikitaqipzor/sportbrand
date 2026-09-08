@@ -22,6 +22,7 @@ test("buildSeed maps the versioned catalog into the API import contract", async 
   assert.equal(seed.exercises[0].section, "machines-and-cable-stations");
   assert.equal(seed.exercises[0].reviewStatus, "draft");
   assert.equal(seed.exercises[0].mediaStatus, "draft");
+  assert.equal(seed.exercises[0].publicationStatus, "published");
   assert.ok(seed.dictionaries.sport.some((entry) => entry.code === "general_fitness"));
   assert.ok(seed.dictionaries.equipment.some((entry) => entry.code === "cable_machine"));
   assert.ok(seed.dictionaries.goal_tag.some((entry) => entry.code.startsWith("target_")));

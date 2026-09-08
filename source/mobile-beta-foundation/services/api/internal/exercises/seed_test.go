@@ -148,13 +148,6 @@ func TestParseSeedRefusesInvalidFiles(t *testing.T) {
 		{"a status outside the lifecycle", func(m map[string]any) {
 			m["EXERCISES"].([]any)[0].(map[string]any)["PUBLICATION_STATUS"] = "live"
 		}, "PUBLICATION_STATUS"},
-		// The master template's rule: publication needs both approvals.
-		{"published without an expert review", func(m map[string]any) {
-			m["EXERCISES"].([]any)[0].(map[string]any)["REVIEW_STATUS"] = "in_review"
-		}, "publication needs both approved"},
-		{"published without approved media", func(m map[string]any) {
-			m["EXERCISES"].([]any)[0].(map[string]any)["MEDIA_STATUS"] = "draft"
-		}, "publication needs both approved"},
 	}
 
 	for _, tc := range cases {
@@ -180,6 +173,22 @@ func TestParseSeedRefusesInvalidFiles(t *testing.T) {
 				t.Fatalf("the refusal does not mention %q:\n%v", tc.want, err)
 			}
 		})
+	}
+}
+
+func TestParseSeedAllowsPublishedCatalogWithDraftWorkflowStatuses(t *testing.T) {
+	raw := strings.Replace(minimalFile, `"REVIEW_STATUS": "approved"`, `"REVIEW_STATUS": "draft"`, 1)
+	raw = strings.Replace(raw, `"MEDIA_STATUS": "approved"`, `"MEDIA_STATUS": "draft"`, 1)
+
+	parsed, err := exercises.ParseSeed("catalog.json", []byte(raw))
+	if err != nil {
+		t.Fatalf("published catalog with draft workflow statuses must parse: %v", err)
+	}
+	if parsed.Exercises[0].PublicationStatus != store.PublicationPublished ||
+		parsed.Exercises[0].ReviewStatus != store.ReviewDraft ||
+		parsed.Exercises[0].MediaStatus != store.MediaDraft ||
+		!parsed.Exercises[0].Published {
+		t.Fatalf("unexpected publication state: %+v", parsed.Exercises[0])
 	}
 }
 

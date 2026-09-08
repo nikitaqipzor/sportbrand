@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
+import { filterLibraryExercises } from "@/lib/library-filter.mjs";
 import {
   Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarGroupContent,
   SidebarGroupLabel, SidebarHeader, SidebarInset, SidebarMenu,
@@ -103,6 +104,15 @@ function ExerciseArt() {
   </div>;
 }
 
+type LibraryExercise = { name: string; description: string; sport: string };
+
+const libraryExercises: LibraryExercise[] = [
+  { name: "Тяга верхнего блока", description: "Спина · средний уровень", sport: "Зал" },
+  { name: "Техника кроля", description: "Плавание · координация", sport: "Плавание" },
+  { name: "Аэробная база", description: "Вело · выносливость", sport: "Вело" },
+  { name: "Бросок с места", description: "Баскетбол · техника", sport: "Баскетбол" },
+];
+
 function ScreenCanvas({ screen, navigate, goBack, announce }: { screen: ScreenId; navigate: (id: ScreenId) => void; goBack: () => void; announce: (message: string) => void }) {
   const [goal, setGoal] = useState("Стать сильнее");
   const [sports, setSports] = useState(["strength", "swim", "bike", "basketball"]);
@@ -117,6 +127,7 @@ function ScreenCanvas({ screen, navigate, goBack, announce }: { screen: ScreenId
   const [period, setPeriod] = useState<"month" | "year">("year");
   const [libraryQuery, setLibraryQuery] = useState("");
   const [librarySport, setLibrarySport] = useState("Все");
+  const visibleLibraryExercises = useMemo(() => filterLibraryExercises(libraryExercises, libraryQuery, librarySport), [libraryQuery, librarySport]);
   const [coachInput, setCoachInput] = useState("");
   const more = () => announce("Дополнительные действия доступны в следующем меню");
   const toggleSport = (id: string) => setSports((current) => current.includes(id) ? current.filter((item) => item !== id) : [...current, id]);
@@ -264,7 +275,9 @@ function ScreenCanvas({ screen, navigate, goBack, announce }: { screen: ScreenId
     <div className="sport-tabs" role="tablist" aria-label="Фильтр по спорту">{["Все","Зал","Плавание","Вело","Баскетбол"].map((x)=><button type="button" role="tab" aria-selected={librarySport===x} className={librarySport===x?"active":""} key={x} onClick={() => setLibrarySport(x)}>{x}</button>)}</div>
     <section className="body-explorer"><div><p className="eyebrow">ПОИСК ПО ТЕЛУ</p><h2>Какая зона?</h2><p>Нажми на область или выбери движение</p><Button variant="outline">Открыть карту тела</Button></div><div className="mini-body"><span className="head"/><span className="torso"/><span className="arms"/><span className="legs"/><i className="hotspot shoulder"/></div></section>
     <div className="section-heading"><h2>Для сегодняшней тренировки</h2><button>Все</button></div>
-    <button className="featured-exercise" onClick={()=>navigate("exercise")}><div className="featured-thumb"><img src="/exercise-lat-pulldown.png" alt="Тяга верхнего блока"/></div><div><span>СПИНА · СРЕДНИЙ</span><b>Тяга верхнего блока</b><small>Техника · ошибки · замены</small></div><ChevronRight/></button>
+    <div className="library-results" aria-live="polite">
+      {visibleLibraryExercises.length > 0 ? visibleLibraryExercises.map((exercise: LibraryExercise) => <button className="featured-exercise" key={exercise.name} onClick={()=>navigate("exercise")}><div className="featured-thumb"><img src="/exercise-lat-pulldown.png" alt=""/></div><div><span>{exercise.sport.toUpperCase()}</span><b>{exercise.name}</b><small>{exercise.description}</small></div><ChevronRight/></button>) : <p className="library-empty">Ничего не найдено. Измени запрос или выбери другой вид спорта.</p>}
+    </div>
     <h2 className="section-title">По цели</h2>
     <div className="goal-grid"><button><Flame/><b>Сила</b><span>186 упражнений</span></button><button><Waves/><b>Техника плавания</b><span>74 упражнения</span></button><button><Footprints/><b>Мобильность</b><span>93 упражнения</span></button><button><HeartPulse/><b>Без боли</b><span>Подбор замены</span></button></div>
     <BottomNav active="base" navigate={navigate}/>

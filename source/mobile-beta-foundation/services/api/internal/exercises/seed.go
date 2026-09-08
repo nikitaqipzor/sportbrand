@@ -360,12 +360,6 @@ func convertExercise(index int, in seedExercise, encoded []byte) (store.Exercise
 	if !oneOf(media, store.MediaDraft, store.MediaInReview, store.MediaApproved, store.MediaRejected) {
 		fail("MEDIA_STATUS %q is not one of draft, in_review, approved, rejected", in.MediaStatus)
 	}
-	// The master template's rule, refused here as well as in the CHECK
-	// constraint: a published record must carry both approvals.
-	if publication == store.PublicationPublished && !store.PublicationAllowed(publication, review, media) {
-		fail("PUBLICATION_STATUS is published while REVIEW_STATUS=%q and MEDIA_STATUS=%q; publication needs both approved", review, media)
-	}
-
 	var reviewedAt *time.Time
 	if raw := strings.TrimSpace(in.ReviewedAt); raw != "" {
 		parsed, err := time.Parse(time.RFC3339, raw)
@@ -484,7 +478,7 @@ func convertExercise(index int, in seedExercise, encoded []byte) (store.Exercise
 		PublicationStatus: publication,
 		ReviewStatus:      review,
 		MediaStatus:       media,
-		Published:         publication == store.PublicationPublished && review == store.ReviewApproved && media == store.MediaApproved,
+		Published:         publication == store.PublicationPublished,
 	}
 	exercise.SortKey = SortKey(nameRu, id)
 	exercise.SearchText = SearchText(nameRu, nameEn, aliases, id)

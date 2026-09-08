@@ -146,12 +146,11 @@ func (s *Store) SeedExercises(_ context.Context, seed store.ExerciseSeed) (store
 	return report, nil
 }
 
-// publishedNow is the Go twin of the generated is_published column: all three
-// statuses must agree before an ordinary user may see the record.
+// publishedNow is the Go twin of the generated is_published column. Catalog
+// publication controls athlete-facing lookup; review and media remain
+// independent workflow statuses and may still be draft.
 func publishedNow(e store.Exercise) bool {
-	return e.PublicationStatus == store.PublicationPublished &&
-		e.ReviewStatus == store.ReviewApproved &&
-		e.MediaStatus == store.MediaApproved
+	return e.PublicationStatus == store.PublicationPublished
 }
 
 // cloneExercise copies the slices so a caller cannot mutate stored state

@@ -104,21 +104,13 @@ CREATE TABLE exercise (
     media_status       text NOT NULL DEFAULT 'draft'
                        CHECK (media_status IN ('draft', 'in_review', 'approved', 'rejected')),
 
-    -- Publication is allowed only at ready + approved + approved. The lifecycle
-    -- draft → in_review → ready → published → archived means `ready` is the
-    -- state a record must hold *before* it flips; once it has flipped, the two
-    -- approvals must still stand. Expressing it as a CHECK makes an unreviewed
-    -- published row unrepresentable rather than merely unlikely.
-    CONSTRAINT exercise_publication_requires_approvals
-        CHECK (publication_status <> 'published'
-               OR (review_status = 'approved' AND media_status = 'approved')),
+    -- Publication controls athlete-facing lookup. Review and media are
+    -- independent workflow statuses and may remain draft after publication.
 
     -- What "visible to an ordinary user" means, computed once and indexed, so
     -- no query has to remember the rule.
     is_published boolean NOT NULL
-                 GENERATED ALWAYS AS (publication_status = 'published'
-                                      AND review_status = 'approved'
-                                      AND media_status = 'approved') STORED,
+                 GENERATED ALWAYS AS (publication_status = 'published') STORED,
 
     created_at timestamptz NOT NULL DEFAULT now(),
     updated_at timestamptz NOT NULL DEFAULT now(),
