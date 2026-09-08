@@ -8,6 +8,9 @@
   },
   "scripts": {
     "verify:foundation": "node scripts/verify-foundation.mjs",
+    "content:validate": "node --test ../../content/validate.mjs",
+    "content:test": "node --test scripts/generate-exercise-seed.test.mjs",
+    "content:generate": "node scripts/generate-exercise-seed.mjs",
     "typecheck": "pnpm --recursive run typecheck",
     "test": "pnpm --recursive run test"
   },

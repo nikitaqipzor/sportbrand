@@ -17,10 +17,10 @@ import (
 // declaring a newer major shape is refused rather than half-read.
 const SeedSchemaVersion = 1
 
-// identifierPattern is the shape of an EXERCISE_ID, a SLUG and every machine
-// code: lowercase ASCII words joined by single hyphens. It mirrors the CHECK
-// constraints in migration 0005.
-var identifierPattern = regexp.MustCompile(`^[a-z0-9]+(?:-[a-z0-9]+)*$`)
+// identifierPattern is the shape of an EXERCISE_ID and SLUG. The source
+// catalogue uses stable IDs such as exercise_0001, so both separators are
+// accepted and mirrored by migration 0012.
+var identifierPattern = regexp.MustCompile(`^[a-z0-9]+(?:[-_][a-z0-9]+)*$`)
 
 // codePattern additionally allows an underscore, because the master template's
 // own code vocabulary uses one (`movement_pattern`, `goal_tag`).

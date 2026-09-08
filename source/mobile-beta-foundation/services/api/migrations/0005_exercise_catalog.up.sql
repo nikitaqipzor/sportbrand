@@ -32,7 +32,7 @@ CREATE TABLE exercise_code (
                                'equipment', 'muscle', 'joint', 'goal_tag',
                                'difficulty', 'laterality')),
     code       text NOT NULL
-               CHECK (code ~ '^[a-z0-9]+(?:[-_][a-z0-9]+)*$' AND char_length(code) <= 64),
+               CHECK (code ~ '^[a-z0-9]+(?:[-_][a-z0-9]+)*$' AND char_length(code) <= 96),
     name_ru    text NOT NULL CHECK (char_length(name_ru) BETWEEN 1 AND 200),
     name_en    text NOT NULL DEFAULT '' CHECK (char_length(name_en) <= 200),
     sort_order integer NOT NULL DEFAULT 0,
@@ -54,9 +54,9 @@ CREATE TABLE exercise_code (
 CREATE TABLE exercise (
     -- A. Identification. `id` is the string the phone already sends.
     id              text COLLATE "C" PRIMARY KEY
-                    CHECK (id ~ '^[a-z0-9]+(?:-[a-z0-9]+)*$' AND char_length(id) BETWEEN 1 AND 64),
+                    CHECK (id ~ '^[a-z0-9]+(?:[-_][a-z0-9]+)*$' AND char_length(id) BETWEEN 1 AND 96),
     slug            text NOT NULL
-                    CHECK (slug ~ '^[a-z0-9]+(?:-[a-z0-9]+)*$' AND char_length(slug) BETWEEN 1 AND 96),
+                    CHECK (slug ~ '^[a-z0-9]+(?:[-_][a-z0-9]+)*$' AND char_length(slug) BETWEEN 1 AND 96),
     legacy_number   integer CHECK (legacy_number > 0),
     schema_version  integer NOT NULL DEFAULT 1 CHECK (schema_version > 0),
     content_version integer NOT NULL DEFAULT 1 CHECK (content_version > 0),

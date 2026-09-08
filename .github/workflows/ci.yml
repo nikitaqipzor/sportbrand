@@ -22,6 +22,33 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  exercise-content:
+    name: Каталог упражнений
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: source/mobile-beta-foundation
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.33.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: source/mobile-beta-foundation/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - name: Схема и карточки
+        run: pnpm content:validate
+      - name: Адаптер API
+        run: pnpm content:test
+      - name: Generated seed не расходится с исходником
+        run: |
+          tmp=$(mktemp)
+          pnpm content:generate -- --generated-at 2026-09-08T00:00:00Z --output "$tmp"
+          cmp "$tmp" services/api/seed/exercises.generated.json
+
   web-prototype:
     name: Веб-прототип
     runs-on: ubuntu-latest

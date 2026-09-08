@@ -1,28 +1,21 @@
-// Package seed embeds the starter exercise catalogue.
-//
-// The real reference book — 918 exercises in 34 sections — is produced by a
-// separate team into `content/` and is loaded with `api seed-exercises --file`.
-// Until it lands, the client still has to have something to choose from, and
-// the twenty records here are that something.
-//
-// They carry **the identifiers the app already uses**, taken verbatim from
-// apps/mobile/src/features/workout/exercise-catalog.ts. That is not a
-// convenience: those strings have already left the phone inside
-// `clientMutationId` (`workoutId:exerciseId:setNumber`) and are stored in
-// recorded sets, so the catalogue that replaces the hard-coded list must keep
-// them or detach history from the exercises it was performed with.
-//
-// They carry no methodology. Technique, common errors, contraindications and
-// media are empty, because the source they will come from has not been
-// converted yet and a plausible invention is worse than a blank: people train
-// on what this says.
+// Package seed embeds the generated exercise catalogue and the legacy starter
+// fixture used by focused API tests.
 package seed
 
 import _ "embed"
 
-// StarterExercises is the JSON import file for the twenty exercises the app
-// shipped with. It is a normal import file — the same contract `content/`
-// produces — so seeding it and seeding the real book go through one code path.
+// CatalogExercises is the canonical generated import file for the reference
+// catalogue in content/.
+//
+//go:embed exercises.generated.json
+var CatalogExercises []byte
+
+// CatalogSource names the canonical embedded catalogue in import records.
+const CatalogSource = "embedded:seed/exercises.generated.json"
+
+// StarterExercises is the legacy twenty-exercise fixture used by focused API
+// tests. It remains a normal import file so the parser and store contract can
+// be tested without loading the full catalogue.
 //
 //go:embed exercises.starter.json
 var StarterExercises []byte

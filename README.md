@@ -10,6 +10,7 @@
 | --- | --- | --- |
 | [`source/web-prototype`](source/web-prototype) | Кликабельный веб-макет: 26 экранов, навигация, онбординг, сценарии тренировок | Дизайн-референс. Данные захардкожены, сетевых запросов и БД нет |
 | [`source/mobile-beta-foundation`](source/mobile-beta-foundation) | Android-first монорепо: Expo-клиент, доменные типы, OpenAPI-контракт, Go API, PostgreSQL | Каркас Sprint 1 |
+| [`content`](content) | Канонический справочник упражнений и генератор API seed-файла | 918 карточек, проверяются в CI |
 | [`product-materials`](product-materials) | Дизайн-бриф, QA-аудит, полный аудит Sprint 4C, визуальные материалы | Спецификация продукта |
 | [`docs/ROADMAP.md`](docs/ROADMAP.md) | План разработки по фазам с критериями выхода | Живой документ |
 
@@ -35,6 +36,7 @@ npm run dev
 cd source/mobile-beta-foundation
 pnpm install
 pnpm typecheck && pnpm test
+pnpm content:validate && pnpm content:test
 
 # бэкенд
 docker compose -f infra/compose/docker-compose.yml up -d

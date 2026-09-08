@@ -34,7 +34,7 @@ const (
 	MaxSearchLen = 120
 	// MaxCodeLen caps one filter value, so a caller cannot push megabytes of
 	// codes into an ANY(...) array.
-	MaxCodeLen = 64
+	MaxCodeLen = 96
 	// MaxFilterValues caps how many codes one filter may carry.
 	MaxFilterValues = 50
 )

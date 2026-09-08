@@ -187,7 +187,7 @@ func pruneTokens(cfg config.Config, log *slog.Logger) error {
 }
 
 // seedExercises imports one exercise reference-book file, or the embedded
-// starter set when --file is omitted.
+// generated catalogue when --file is omitted.
 //
 // Three properties matter more than the command's convenience:
 //
@@ -200,13 +200,13 @@ func pruneTokens(cfg config.Config, log *slog.Logger) error {
 //     alone, for the same reason.
 func seedExercises(cfg config.Config, log *slog.Logger, args []string) error {
 	flags := flag.NewFlagSet("seed-exercises", flag.ContinueOnError)
-	path := flags.String("file", "", "path to the JSON import file produced in content/; omit to load the embedded starter set")
+	path := flags.String("file", "", "path to the JSON import file produced in content/; omit to load the embedded catalogue")
 	if err := flags.Parse(args); err != nil {
 		return err
 	}
 
-	source := seed.StarterSource
-	payload := seed.StarterExercises
+	source := seed.CatalogSource
+	payload := seed.CatalogExercises
 	if strings.TrimSpace(*path) != "" {
 		raw, err := os.ReadFile(*path)
 		if err != nil {

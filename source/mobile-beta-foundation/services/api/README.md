@@ -248,10 +248,16 @@ Blocks C–G are stored as `jsonb` documents rather than fifty columns: they are
 and the contract forbids filtering on free text, so columns would buy nothing. Everything
 the catalogue filters or sorts on is a real column with a real foreign key.
 
-### The starter set
+### The embedded catalogue and starter fixture
 
-`seed/exercises.starter.json` is embedded in the binary and holds **the twenty
-identifiers the app already ships**, taken verbatim from
+`seed/exercises.generated.json` is embedded in the binary and holds the **918
+canonical exercise cards** generated from `content/`. Running
+`api seed-exercises` without `--file` imports this catalogue. A caller can
+still pass an explicit generated file with `--file` when testing a content
+revision.
+
+`seed/exercises.starter.json` is retained as a focused test fixture containing
+the **twenty identifiers the app originally shipped**, taken verbatim from
 `apps/mobile/src/features/workout/exercise-catalog.ts`. Two tests keep it that way: one
 checks the identifiers against that list, the other checks that no methodology has crept
 in. Its records are published with `REVIEW_NOTES` stating exactly what was approved —
