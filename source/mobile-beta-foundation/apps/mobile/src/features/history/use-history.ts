@@ -2,6 +2,9 @@ import type { ApiError, Progress, Workout, WorkoutDetail } from "@athletica/api-
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { useAuth } from "../auth/auth-context.tsx";
+import { getLocalWorkoutSummary } from "./local-summary.ts";
+
+export { buildLocalWorkoutDetail, getLocalWorkoutSummary, rememberLocalWorkoutSummary } from "./local-summary.ts";
 import {
   emptyFeed,
   hasMore,
@@ -23,7 +26,10 @@ export type RemoteState<T> = {
   reload: () => Promise<void>;
 };
 
-function useRemote<T>(load: (() => Promise<{ ok: true; value: T } | { ok: false; error: ApiError }>) | null): RemoteState<T> {
+function useRemote<T>(
+  load: (() => Promise<{ ok: true; value: T } | { ok: false; error: ApiError }>) | null,
+  fallback?: () => T | null
+): RemoteState<T> {
   const [data, setData] = useState<T | null>(null);
   const [error, setError] = useState<ApiError | null>(null);
   const [loading, setLoading] = useState(true);
@@ -50,7 +56,13 @@ function useRemote<T>(load: (() => Promise<{ ok: true; value: T } | { ok: false;
       setData(result.value);
       setError(null);
     } else {
-      setError(result.error);
+      const local = fallback?.() ?? null;
+      if (local) {
+        setData(local);
+        setError(null);
+      } else {
+        setError(result.error);
+      }
     }
     setLoading(false);
   }, [load]);
@@ -70,7 +82,7 @@ export function useWorkoutSummary(workoutId: string | undefined): RemoteState<Wo
     () => client.getWorkout(workoutId as string),
     [client, workoutId]
   );
-  return useRemote<WorkoutDetail>(ready ? load : null);
+  return useRemote<WorkoutDetail>(ready ? load : null, () => getLocalWorkoutSummary(workoutId));
 }
 
 /** Прогресс за окно: рекорды, недельный объём и соблюдение. */

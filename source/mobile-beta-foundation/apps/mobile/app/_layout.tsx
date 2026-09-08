@@ -4,6 +4,7 @@ import { useEffect, useRef } from "react";
 import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
 
 import { AuthProvider, useAuth } from "../src/features/auth/auth-context.tsx";
+import { shouldRouteToOnboarding } from "../src/features/auth/onboarding-gate.ts";
 import { useOnboarding } from "../src/features/profile/use-profile.ts";
 import { ErrorBoundary } from "../src/platform/diagnostics/error-boundary.tsx";
 
@@ -50,19 +51,29 @@ function AuthGate() {
  * упавший запрос не имеет права запереть человека в анкете.
  */
 function OnboardingGate() {
-  const { status } = useAuth();
+  const { status, session } = useAuth();
   const { state } = useOnboarding();
   const segments = useSegments();
   const router = useRouter();
-  const routed = useRef(false);
+  const routedUserId = useRef<string | null>(null);
 
   useEffect(() => {
-    if (routed.current) return;
-    if (status !== "signed-in" || !state || state.complete) return;
-    if (segments[0] === "(onboarding)" || segments[0] === "(auth)") return;
-    routed.current = true;
+    const userId = session?.user.id ?? null;
+    if (
+      !state ||
+      !shouldRouteToOnboarding({
+        status,
+        userId,
+        complete: state.complete,
+        inOnboarding: segments[0] === "(onboarding)" || segments[0] === "(auth)",
+        routedUserId: routedUserId.current
+      })
+    ) {
+      return;
+    }
+    routedUserId.current = userId;
     router.replace("/welcome");
-  }, [status, state, segments, router]);
+  }, [status, session?.user.id, state, segments, router]);
 
   return null;
 }

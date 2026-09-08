@@ -6,6 +6,7 @@ import { formatClock, restSeconds, totalCompletedSets } from "../../../src/featu
 import { ConfirmDialog } from "../../../src/features/workout/confirm-dialog.tsx";
 import { DEFAULT_EXERCISE_ID } from "../../../src/features/workout/exercise-catalog.ts";
 import { useExercisePicker } from "../../../src/features/catalog/use-picker.ts";
+import { buildLocalWorkoutDetail, rememberLocalWorkoutSummary } from "../../../src/features/history/use-history.ts";
 import { useActiveWorkout, type SetMeasures } from "../../../src/features/workout/use-workout.ts";
 
 const WORKOUT_TITLE = "Силовая тренировка";
@@ -62,6 +63,9 @@ export default function WorkoutScreen() {
 
   async function applyFinish(action: "complete" | "cancel"): Promise<void> {
     setPending(null);
+    if (action === "complete" && workout) {
+      rememberLocalWorkoutSummary(buildLocalWorkoutDetail(workout, queue));
+    }
     await finish(action);
     // Завершённая тренировка ведёт на свои итоги, отменённая — обратно.
     router.replace(action === "complete" ? `/summary/${workoutId}` : "/");
