@@ -17,7 +17,11 @@ import { fileURLToPath } from "node:url";
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const contractPath = join(root, "services/api/api/openapi.yaml");
 const raw = readFileSync(contractPath, "utf8");
-const spec = JSON.parse(execFileSync("npx", ["--yes", "js-yaml@4", contractPath], { encoding: "utf8" }));
+const npx = process.platform === "win32" ? "npx.cmd" : "npx";
+const spec = JSON.parse(execFileSync(npx, ["--yes", "js-yaml@4", contractPath], {
+  encoding: "utf8",
+  shell: process.platform === "win32",
+}));
 
 const failures = [];
 const check = (condition, message) => {
