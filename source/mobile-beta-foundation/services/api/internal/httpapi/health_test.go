@@ -49,7 +49,10 @@ func TestHealthReportsDatabaseOutage(t *testing.T) {
 func TestUnknownRouteReturnsJSONError(t *testing.T) {
 	h := newHarness(t, nil)
 
-	res := h.send(request{method: http.MethodGet, path: basePath + "/nutrition"})
+	// Путь заведомо не станет настоящим. Раньше здесь стоял /nutrition — и
+	// перестал годиться в тот день, когда появился экран питания: тест начал
+	// проверять авторизацию вместо маршрутизации.
+	res := h.send(request{method: http.MethodGet, path: basePath + "/no-such-route-and-never-will-be"})
 	if res.status != http.StatusNotFound {
 		t.Fatalf("status = %d, want 404", res.status)
 	}

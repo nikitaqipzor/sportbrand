@@ -7,16 +7,21 @@
     "android": "expo run:android",
     "start": "expo start",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test tests/*.test.mjs"
+    "test": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test tests/*.test.mjs",
+    "ios": "expo run:ios"
   },
   "dependencies": {
     "@athletica/api-client": "workspace:*",
     "@athletica/domain": "workspace:*",
     "expo": "~54.0.37",
     "expo-constants": "~18.0.14",
+    "expo-crypto": "^15.0.9",
     "expo-linking": "~8.0.12",
     "expo-router": "~6.0.24",
+    "expo-secure-store": "~15.0.8",
+    "expo-sqlite": "~16.0.10",
     "expo-status-bar": "~3.0.9",
+    "expo-system-ui": "^6.0.9",
     "react": "19.1.0",
     "react-native": "0.81.5",
     "react-native-safe-area-context": "~5.6.0",

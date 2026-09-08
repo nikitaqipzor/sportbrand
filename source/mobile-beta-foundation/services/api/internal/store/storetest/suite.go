@@ -31,6 +31,83 @@ func Run(t *testing.T, newStore Factory) {
 	t.Run("ForeignWorkoutIsRejected", func(t *testing.T) { testForeignWorkout(t, newStore) })
 	t.Run("ListIsUserScoped", func(t *testing.T) { testListScope(t, newStore) })
 	t.Run("ConcurrentReplayCreatesOneRow", func(t *testing.T) { testConcurrentReplay(t, newStore) })
+	t.Run("ExpiredRefreshTokensAreSwept", func(t *testing.T) { testRefreshTokenSweep(t, newStore) })
+	t.Run("StatusTransitionsAreAtomic", func(t *testing.T) { testStatusTransitions(t, newStore) })
+	t.Run("WorkoutListingIsScopedFilteredAndPaged", func(t *testing.T) { testWorkoutListing(t, newStore) })
+	t.Run("ProgressAggregatesAreScoped", func(t *testing.T) { testProgressAggregates(t, newStore) })
+
+	// Домен «Профиль и цели».
+	t.Run("ProfilePatchKeepsWhatItOmits", func(t *testing.T) { testProfilePatchKeepsWhatItOmits(t, newStore) })
+	t.Run("ProfileRejectsImpossibleValues", func(t *testing.T) { testProfileRejectsImpossibleValues(t, newStore) })
+	t.Run("ProfileIsUserScoped", func(t *testing.T) { testProfileIsUserScoped(t, newStore) })
+	t.Run("GoalKeepsHistory", func(t *testing.T) { testGoalKeepsHistory(t, newStore) })
+	t.Run("UnknownCodesAreRefused", func(t *testing.T) { testUnknownCodesAreRefused(t, newStore) })
+	t.Run("SportsKeepTheirOrder", func(t *testing.T) { testSportsKeepTheirOrder(t, newStore) })
+	t.Run("RestrictionIsClosedNotDeleted", func(t *testing.T) { testRestrictionIsClosedNotDeleted(t, newStore) })
+
+	// Домен «Готовность и восстановление».
+	t.Run("CheckInIsOnePerDay", func(t *testing.T) { testCheckInIsOnePerDay(t, newStore) })
+	t.Run("CheckInRejectsImpossibleAnswers", func(t *testing.T) { testCheckInRejectsImpossibleAnswers(t, newStore) })
+	t.Run("CheckInIsUserScoped", func(t *testing.T) { testCheckInIsUserScoped(t, newStore) })
+	t.Run("CheckInHistoryIsNewestFirst", func(t *testing.T) { testCheckInHistoryIsNewestFirst(t, newStore) })
+	t.Run("CheckInIgnoresTimeOfDay", func(t *testing.T) { testCheckInIgnoresTimeOfDay(t, newStore) })
+
+	// Домен «План».
+	t.Run("PlanKeepsOneActiveAndArchivesTheRest", func(t *testing.T) { testPlanKeepsOneActiveAndArchivesTheRest(t, newStore) })
+	t.Run("PlanIsUserScoped", func(t *testing.T) { testPlanIsUserScoped(t, newStore) })
+	t.Run("PlanDayIsReplacedWhole", func(t *testing.T) { testPlanDayIsReplacedWhole(t, newStore) })
+	t.Run("PlanDayCanBeAdded", func(t *testing.T) { testPlanDayCanBeAdded(t, newStore) })
+	t.Run("PlanRefusesImpossibleDays", func(t *testing.T) { testPlanRefusesImpossibleDays(t, newStore) })
+	t.Run("PlanCannotNameAnUnknownExercise", func(t *testing.T) { testPlanCannotNameAnUnknownExercise(t, newStore) })
+	t.Run("ArchivedPlanStaysReadableAsHistory", func(t *testing.T) { testArchivedPlanStaysReadableAsHistory(t, newStore) })
+
+	// Домен «Другие виды спорта».
+	t.Run("SportSessionIsIdempotent", func(t *testing.T) { testSportSessionIsIdempotent(t, newStore) })
+	t.Run("SportSessionRejectsImpossibleValues", func(t *testing.T) { testSportSessionRejectsImpossibleValues(t, newStore) })
+	t.Run("SportSessionNeedsAKnownSport", func(t *testing.T) { testSportSessionNeedsAKnownSport(t, newStore) })
+	t.Run("SportSessionsAreUserScoped", func(t *testing.T) { testSportSessionsAreUserScoped(t, newStore) })
+	t.Run("SportTotalsSumOnlyWhatWasStated", func(t *testing.T) { testSportTotalsSumOnlyWhatWasStated(t, newStore) })
+	t.Run("SportSessionsFilterByDateAndSport", func(t *testing.T) { testSportSessionsFilterByDateAndSport(t, newStore) })
+	t.Run("ShotAccuracyIsDerived", func(t *testing.T) { testShotAccuracyIsDerived(t, newStore) })
+
+	// Домен «Питание».
+	t.Run("MealEntryIsIdempotent", func(t *testing.T) { testMealEntryIsIdempotent(t, newStore) })
+	t.Run("UnknownCaloriesAreNotZero", func(t *testing.T) { testUnknownCaloriesAreNotZero(t, newStore) })
+	t.Run("MealsComeInTheOrderOfTheDay", func(t *testing.T) { testMealsComeInTheOrderOfTheDay(t, newStore) })
+	t.Run("MealRejectsImpossibleValues", func(t *testing.T) { testMealRejectsImpossibleValues(t, newStore) })
+	t.Run("MealIsDeletedOutright", func(t *testing.T) { testMealIsDeletedOutright(t, newStore) })
+	t.Run("NutritionIsUserScoped", func(t *testing.T) { testNutritionIsUserScoped(t, newStore) })
+	t.Run("WaterIsACounterNotAList", func(t *testing.T) { testWaterIsACounterNotAList(t, newStore) })
+
+	// Удаление аккаунта. Самая важная группа: она читает каждый домен после
+	// удаления, потому что «функция вернула nil» ничего не доказывает.
+	t.Run("AccountDeletionLeavesNothing", func(t *testing.T) { testAccountDeletionLeavesNothing(t, newStore) })
+	t.Run("AccountDeletionSparesEverybodyElse", func(t *testing.T) { testAccountDeletionSparesEverybodyElse(t, newStore) })
+	t.Run("DeletedEmailCanRegisterAgain", func(t *testing.T) { testDeletedEmailCanRegisterAgain(t, newStore) })
+	t.Run("DeletingTwiceIsHonest", func(t *testing.T) { testDeletingTwiceIsHonest(t, newStore) })
+
+	// Correcting and removing a logged set, and naming a workout afterwards.
+	t.Run("SetCorrectionIsIdempotent", func(t *testing.T) { testSetCorrectionIsIdempotent(t, newStore) })
+	t.Run("ConcurrentCorrectionAppliesOnce", func(t *testing.T) { testConcurrentCorrectionAppliesOnce(t, newStore) })
+	t.Run("SetDeletionIsSoftAndRepeatable", func(t *testing.T) { testSetDeletionIsSoftAndRepeatable(t, newStore) })
+	t.Run("DeletedSetLeavesAggregates", func(t *testing.T) { testDeletedSetLeavesAggregates(t, newStore) })
+	t.Run("CorrectedSetIsReflectedInAggregates", func(t *testing.T) { testCorrectedSetIsReflectedInAggregates(t, newStore) })
+	t.Run("CorrectionsAreUserScoped", func(t *testing.T) { testCorrectionsAreUserScoped(t, newStore) })
+	t.Run("MutationIdCannotBeRecycled", func(t *testing.T) { testMutationIdCannotBeRecycled(t, newStore) })
+	t.Run("CorrectionStateRules", func(t *testing.T) { testCorrectionStateRules(t, newStore) })
+	t.Run("SetNumbersSurviveADeletion", func(t *testing.T) { testSetNumbersSurviveADeletion(t, newStore) })
+	t.Run("WorkoutRename", func(t *testing.T) { testWorkoutRename(t, newStore) })
+
+	// The exercise reference book (Э3). Unlike everything above it, these rows
+	// belong to nobody — but the guarantees are just as load-bearing, because a
+	// renamed identifier would detach recorded sets from the exercise they were
+	// performed with.
+	t.Run("ExerciseSeedIsIdempotent", func(t *testing.T) { testExerciseSeedIsIdempotent(t, newStore) })
+	t.Run("ExerciseRenameIsRefused", func(t *testing.T) { testExerciseRenameIsRefused(t, newStore) })
+	t.Run("UnpublishedExercisesAreInvisible", func(t *testing.T) { testUnpublishedExercisesAreInvisible(t, newStore) })
+	t.Run("ExerciseFilteringAndPaging", func(t *testing.T) { testExerciseFilteringAndPaging(t, newStore) })
+	t.Run("ExerciseCodesExistInDictionaries", func(t *testing.T) { testExerciseCodesExistInDictionaries(t, newStore) })
+	t.Run("ExerciseImportNeverDeletes", func(t *testing.T) { testExerciseImportNeverDeletes(t, newStore) })
 }
 
 func mustUser(t *testing.T, st store.Store, email string) store.User {
@@ -48,7 +125,7 @@ func mustUser(t *testing.T, st store.Store, email string) store.User {
 
 func mustWorkout(t *testing.T, st store.Store, userID string) store.Workout {
 	t.Helper()
-	workout, err := st.CreateWorkout(context.Background(), store.Workout{
+	workout, _, err := st.CreateWorkout(context.Background(), store.Workout{
 		ID:     ids.NewUUID(),
 		UserID: userID,
 		Title:  "Push day",
@@ -130,7 +207,7 @@ func testRefreshTokens(t *testing.T, newStore Factory) {
 		t.Fatal("a fresh token must be active")
 	}
 
-	if err := st.RevokeRefreshToken(ctx, token.ID); err != nil {
+	if err := st.RevokeRefreshToken(ctx, token.ID, store.RevokeReasonLogout); err != nil {
 		t.Fatalf("revoke: %v", err)
 	}
 	loaded, err = st.RefreshTokenByHash(ctx, "hash-1")
@@ -139,6 +216,11 @@ func testRefreshTokens(t *testing.T, newStore Factory) {
 	}
 	if loaded.RevokedAt == nil || loaded.Active(now) {
 		t.Fatal("a revoked token must not be active")
+	}
+	// The reason must survive the round trip: auth.Refresh uses it to tell a
+	// logged-out token (refuse) from a replayed rotation (revoke the family).
+	if loaded.RevokedReason != store.RevokeReasonLogout {
+		t.Fatalf("revoked reason = %q, want %q", loaded.RevokedReason, store.RevokeReasonLogout)
 	}
 
 	if _, err := st.RefreshTokenByHash(ctx, "unknown"); !errors.Is(err, store.ErrNotFound) {
@@ -149,12 +231,15 @@ func testRefreshTokens(t *testing.T, newStore Factory) {
 	if err := st.CreateRefreshToken(ctx, second); err != nil {
 		t.Fatalf("create second token: %v", err)
 	}
-	if err := st.RevokeUserRefreshTokens(ctx, user.ID); err != nil {
+	if err := st.RevokeUserRefreshTokens(ctx, user.ID, store.RevokeReasonReuse); err != nil {
 		t.Fatalf("revoke all: %v", err)
 	}
 	loaded, _ = st.RefreshTokenByHash(ctx, "hash-2")
 	if loaded.RevokedAt == nil {
 		t.Fatal("revoking the family must revoke every token of the user")
+	}
+	if loaded.RevokedReason != store.RevokeReasonReuse {
+		t.Fatalf("family revocation reason = %q, want %q", loaded.RevokedReason, store.RevokeReasonReuse)
 	}
 }
 

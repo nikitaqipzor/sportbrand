@@ -1,0 +1,253 @@
+# Дымовой сценарий беты на настоящем устройстве.
+#
+# Проверяет ровно то, чего не видят 125 юнит-тестов: отрисовался ли экран,
+# нажимается ли кнопка, дожила ли сессия до следующего экрана, ведёт ли
+# навигация туда, куда обещает. Приложение работает против настоящего API,
+# поднятого рядом, а не против моков.
+appId: com.athletica.ai
+name: Петля беты
+---
+- clearState
+- launchApp
+
+# Если системный диалог всё же всплыл, гасим его и идём дальше: чужое зависшее
+# приложение не должно решать судьбу нашего сценария.
+- runFlow:
+    when:
+      visible:
+        text: "Wait"
+    commands:
+      - tapOn:
+          text: "Wait"
+
+# Первый экран ждём явно и долго. При старте приложение поднимает сессию из
+# Keystore, и на холодном эмуляторе это заметно дольше, чем на устройстве.
+# Мгновенная проверка не отличила бы медленный старт от падения.
+- takeScreenshot: 01-launch
+- extendedWaitUntil:
+    visible:
+      id: "sign-in-submit"
+    timeout: 60000
+
+# --- Регистрация -----------------------------------------------------------
+# Адрес уникален на прогон: повтор сценария не должен спотыкаться о занятый.
+- tapOn:
+    id: "sign-in-go-to-sign-up"
+- assertVisible:
+    id: "sign-up-submit"
+- tapOn:
+    id: "sign-up-email-input"
+# API в CI поднимается с чистым хранилищем на каждый прогон, поэтому
+# постоянный адрес не столкнётся с прошлым.
+- inputText: "e2e@athletica.test"
+- tapOn:
+    id: "sign-up-password-input"
+- inputText: "correct-horse-battery-staple"
+# Клавиатуру обязательно убрать: она закрывает кнопку, и тап уходит в неё.
+# Именно на этом сценарий и встал, когда APK впервые запустился по-настоящему
+# — в дампе экрана кнопка «Зарегистрироваться» помечена visible: false, а до
+# API за весь прогон не дошло ни одного запроса.
+- hideKeyboard
+- tapOn:
+    id: "sign-up-submit"
+
+# --- Онбординг -------------------------------------------------------------
+# Новый аккаунт попадает сюда автоматически: онбординг не пройден. Сценарий
+# проходит все пять шагов, потому что до «Сегодня» иначе не добраться, — и
+# заодно это единственная проверка, что экраны отрисовались на устройстве.
+- extendedWaitUntil:
+    visible:
+      id: "welcome-title"
+    timeout: 30000
+- takeScreenshot: 02-onboarding
+- tapOn:
+    id: "welcome-start"
+
+# О себе: заполняем одно поле. Остальные можно оставить пустыми — это и есть
+# обещание экрана, и оно должно выполняться.
+- assertVisible:
+    id: "basics-name"
+- tapOn:
+    id: "basics-name"
+- inputText: "E2E"
+- hideKeyboard
+- tapOn:
+    id: "basics-continue"
+
+# Цель: список приходит из серверного словаря, а не зашит в приложение.
+# Пустой экран здесь означал бы, что словарь не доехал.
+- assertVisible:
+    id: "goal-option-get-stronger"
+- tapOn:
+    id: "goal-option-get-stronger"
+- tapOn:
+    id: "goal-continue"
+
+# Виды спорта: порядок выбора — приоритет, и первый подписан «Основной».
+- assertVisible:
+    id: "sports-option-strength"
+- tapOn:
+    id: "sports-option-strength"
+- assertVisible:
+    id: "sports-priority-strength"
+# Список длиннее экрана, поэтому до кнопки нужно домотать. Раньше видов спорта
+# было два, теперь десять — тап «вслепую» уходил в пустоту.
+- scrollUntilVisible:
+    element:
+      id: "sports-continue"
+    direction: DOWN
+- tapOn:
+    id: "sports-continue"
+
+# Ограничения: «ничего не беспокоит» — это ответ, а не пропуск шага.
+- scrollUntilVisible:
+    element:
+      id: "restrictions-finish"
+    direction: DOWN
+- tapOn:
+    id: "restrictions-finish"
+
+# --- Сегодня ---------------------------------------------------------------
+- assertVisible:
+    id: "today-start-workout"
+# Ответов о самочувствии ещё не было, поэтому готовности нет, и экран обязан
+# говорить это словами, а не показывать правдоподобное число.
+- assertVisible:
+    id: "today-readiness-absent"
+
+# --- Тренировка ------------------------------------------------------------
+- tapOn:
+    id: "today-start-workout"
+- assertVisible:
+    id: "workout-complete-set"
+- tapOn:
+    id: "workout-complete-set"
+- tapOn:
+    id: "workout-complete-set"
+- assertVisible:
+    id: "workout-total-sets"
+
+# Второе упражнение: своя нумерация подходов.
+- tapOn:
+    id: "workout-add-exercise"
+- assertVisible:
+    id: "workout-exercise-picker"
+- tapOn:
+    id: "workout-exercise-picker-close"
+
+# --- Завершение и итоги ----------------------------------------------------
+- tapOn:
+    id: "workout-finish"
+- tapOn:
+    id: "workout-finish-confirm-confirm"
+- assertVisible:
+    id: "summary-title"
+- assertVisible:
+    id: "summary-total-sets"
+
+# --- Восстановление и готовность -------------------------------------------
+# Готовность обязана быть посчитанной по ответам и изменить работу, а не
+# просто появиться на экране. Здесь это и проверяется на устройстве.
+- tapOn:
+    id: "summary-open-progress"
+- assertVisible:
+    id: "progress-home"
+- tapOn:
+    id: "progress-home"
+
+# До ответов готовности нет — экран говорит это словами, а не нулём.
+- assertVisible:
+    id: "today-readiness-absent"
+- tapOn:
+    id: "today-readiness"
+
+# Тяжёлое утро: мало сна, нет сил, стресс, болит.
+- assertVisible:
+    id: "recovery-sleep-4"
+- tapOn:
+    id: "recovery-sleep-4"
+- tapOn:
+    id: "recovery-sleep-quality-2"
+- tapOn:
+    id: "recovery-energy-2"
+- tapOn:
+    id: "recovery-stress-5"
+- tapOn:
+    id: "recovery-soreness-4"
+# Пять шкал с подписями тоже не помещаются в один экран.
+- scrollUntilVisible:
+    element:
+      id: "recovery-submit"
+    direction: DOWN
+- tapOn:
+    id: "recovery-submit"
+
+# Балл разбирается на слагаемые: без них число нечем проверить.
+- extendedWaitUntil:
+    visible:
+      id: "readiness-score"
+    timeout: 20000
+- assertVisible:
+    id: "readiness-component-sleepDuration"
+- assertVisible:
+    id: "readiness-component-soreness"
+- scrollUntilVisible:
+    element:
+      id: "readiness-suggestion-back-squat"
+    direction: DOWN
+- scrollUntilVisible:
+    element:
+      id: "readiness-home"
+    direction: DOWN
+- tapOn:
+    id: "readiness-home"
+
+# И главное: на «Сегодня» видно, что тренировка изменена.
+- assertVisible:
+    id: "today-readiness-score"
+- assertVisible:
+    id: "today-readiness-adjusted"
+
+# --- История ---------------------------------------------------------------
+# «Сегодня» прокручивается: кнопок на нём тринадцать, и нижние на телефоне
+# лежат за краем экрана. Тапать по тому, что не видно, нельзя — сначала
+# доскроллить, как это делает человек.
+- scrollUntilVisible:
+    element:
+      id: "today-open-history"
+    direction: DOWN
+- tapOn:
+    id: "today-open-history"
+- assertVisible:
+    id: "history-home"
+- tapOn:
+    id: "history-home"
+
+# --- Выход -----------------------------------------------------------------
+# Данные ушедшего пользователя обязаны исчезнуть с устройства (находка H1).
+- scrollUntilVisible:
+    element:
+      id: "today-open-profile"
+    direction: DOWN
+- tapOn:
+    id: "today-open-profile"
+- assertVisible:
+    id: "profile-email"
+# То, что человек указал в онбординге, обязано быть видно в профиле:
+# иначе анкета была бессмысленной.
+- assertVisible:
+    id: "profile-goal"
+- assertVisible:
+    id: "profile-sports"
+# В профиле выход тоже уехал вниз: над ним появились разделы питания,
+# устройств и подписки.
+- scrollUntilVisible:
+    element:
+      id: "profile-sign-out"
+    direction: DOWN
+- tapOn:
+    id: "profile-sign-out"
+- tapOn:
+    id: "profile-sign-out-confirm-confirm"
+- assertVisible:
+    id: "sign-in-submit"

@@ -122,9 +122,9 @@ func (s *Store) CreateRefreshToken(ctx context.Context, token store.RefreshToken
 	if token.IssuedAt.IsZero() {
 		token.IssuedAt = time.Now().UTC()
 	}
-	const q = `INSERT INTO refresh_tokens (id, user_id, token_hash, issued_at, expires_at, revoked_at)
-	           VALUES ($1, $2, $3, $4, $5, $6)`
-	if _, err := s.pool.Exec(ctx, q, token.ID, token.UserID, token.TokenHash, token.IssuedAt, token.ExpiresAt, token.RevokedAt); err != nil {
+	const q = `INSERT INTO refresh_tokens (id, user_id, token_hash, issued_at, expires_at, revoked_at, revoked_reason)
+	           VALUES ($1, $2, $3, $4, $5, $6, $7)`
+	if _, err := s.pool.Exec(ctx, q, token.ID, token.UserID, token.TokenHash, token.IssuedAt, token.ExpiresAt, token.RevokedAt, token.RevokedReason); err != nil {
 		return fmt.Errorf("postgres: create refresh token: %w", err)
 	}
 	return nil
@@ -132,11 +132,11 @@ func (s *Store) CreateRefreshToken(ctx context.Context, token store.RefreshToken
 
 // RefreshTokenByHash resolves a presented refresh token.
 func (s *Store) RefreshTokenByHash(ctx context.Context, hash string) (store.RefreshToken, error) {
-	const q = `SELECT id, user_id, token_hash, issued_at, expires_at, revoked_at
+	const q = `SELECT id, user_id, token_hash, issued_at, expires_at, revoked_at, revoked_reason
 	           FROM refresh_tokens WHERE token_hash = $1`
 	var token store.RefreshToken
 	err := s.pool.QueryRow(ctx, q, hash).
-		Scan(&token.ID, &token.UserID, &token.TokenHash, &token.IssuedAt, &token.ExpiresAt, &token.RevokedAt)
+		Scan(&token.ID, &token.UserID, &token.TokenHash, &token.IssuedAt, &token.ExpiresAt, &token.RevokedAt, &token.RevokedReason)
 	switch {
 	case errors.Is(err, pgx.ErrNoRows):
 		return store.RefreshToken{}, store.ErrNotFound
@@ -146,10 +146,11 @@ func (s *Store) RefreshTokenByHash(ctx context.Context, hash string) (store.Refr
 	return token, nil
 }
 
-// RevokeRefreshToken marks one token as spent.
-func (s *Store) RevokeRefreshToken(ctx context.Context, id string) error {
-	const q = `UPDATE refresh_tokens SET revoked_at = now() WHERE id = $1 AND revoked_at IS NULL`
-	tag, err := s.pool.Exec(ctx, q, id)
+// RevokeRefreshToken marks one token as spent, recording why.
+func (s *Store) RevokeRefreshToken(ctx context.Context, id, reason string) error {
+	const q = `UPDATE refresh_tokens SET revoked_at = now(), revoked_reason = $2
+	           WHERE id = $1 AND revoked_at IS NULL`
+	tag, err := s.pool.Exec(ctx, q, id, reason)
 	if err != nil {
 		return fmt.Errorf("postgres: revoke refresh token: %w", err)
 	}
@@ -161,36 +162,84 @@ func (s *Store) RevokeRefreshToken(ctx context.Context, id string) error {
 }
 
 // RevokeUserRefreshTokens revokes the whole family after a replay is detected.
-func (s *Store) RevokeUserRefreshTokens(ctx context.Context, userID string) error {
-	const q = `UPDATE refresh_tokens SET revoked_at = now() WHERE user_id = $1 AND revoked_at IS NULL`
-	if _, err := s.pool.Exec(ctx, q, userID); err != nil {
+func (s *Store) RevokeUserRefreshTokens(ctx context.Context, userID, reason string) error {
+	const q = `UPDATE refresh_tokens SET revoked_at = now(), revoked_reason = $2
+	           WHERE user_id = $1 AND revoked_at IS NULL`
+	if _, err := s.pool.Exec(ctx, q, userID, reason); err != nil {
 		return fmt.Errorf("postgres: revoke user refresh tokens: %w", err)
 	}
 	return nil
 }
 
+// DeleteExpiredRefreshTokens removes tokens that expired or were revoked
+// before the cut-off. It answers with a count and never with a row.
+func (s *Store) DeleteExpiredRefreshTokens(ctx context.Context, before time.Time) (int64, error) {
+	const q = `DELETE FROM refresh_tokens
+	           WHERE expires_at < $1 OR (revoked_at IS NOT NULL AND revoked_at < $1)`
+	tag, err := s.pool.Exec(ctx, q, before)
+	if err != nil {
+		return 0, fmt.Errorf("postgres: delete expired refresh tokens: %w", err)
+	}
+	return tag.RowsAffected(), nil
+}
+
+// workoutColumns is the projection every workout query shares.
+const workoutColumns = `id, user_id, title, status, created_at, updated_at, ended_at`
+
+func scanWorkout(row scanner) (store.Workout, error) {
+	var workout store.Workout
+	err := row.Scan(&workout.ID, &workout.UserID, &workout.Title, &workout.Status,
+		&workout.CreatedAt, &workout.UpdatedAt, &workout.EndedAt)
+	return workout, err
+}
+
 // CreateWorkout inserts a workout owned by workout.UserID.
-func (s *Store) CreateWorkout(ctx context.Context, workout store.Workout) (store.Workout, error) {
+func (s *Store) CreateWorkout(ctx context.Context, workout store.Workout) (store.Workout, bool, error) {
 	if workout.ID == "" {
 		workout.ID = ids.NewUUID()
 	}
 	if workout.Status == "" {
-		workout.Status = "active"
+		workout.Status = store.StatusActive
 	}
 	if workout.CreatedAt.IsZero() {
 		workout.CreatedAt = time.Now().UTC()
 	}
-
-	const q = `INSERT INTO workouts (id, user_id, title, status, created_at)
-	           VALUES ($1, $2, $3, $4, $5)
-	           RETURNING id, user_id, title, status, created_at`
-	var out store.Workout
-	err := s.pool.QueryRow(ctx, q, workout.ID, workout.UserID, workout.Title, workout.Status, workout.CreatedAt).
-		Scan(&out.ID, &out.UserID, &out.Title, &out.Status, &out.CreatedAt)
-	if err != nil {
-		return store.Workout{}, fmt.Errorf("postgres: create workout: %w", err)
+	if workout.UpdatedAt.IsZero() {
+		workout.UpdatedAt = workout.CreatedAt
 	}
-	return out, nil
+	// workouts_ended_at_matches_status: ended_at exists exactly for a terminal
+	// status. Normalise here so a caller cannot trip the CHECK constraint.
+	switch {
+	case workout.Status == store.StatusCompleted || workout.Status == store.StatusCancelled:
+		if workout.EndedAt == nil {
+			ended := workout.UpdatedAt
+			workout.EndedAt = &ended
+		}
+	default:
+		workout.EndedAt = nil
+	}
+
+	const q = `INSERT INTO workouts (` + workoutColumns + `)
+	           VALUES ($1, $2, $3, $4, $5, $6, $7)
+	           ON CONFLICT (id) DO NOTHING
+	           RETURNING ` + workoutColumns
+	out, err := scanWorkout(s.pool.QueryRow(ctx, q, workout.ID, workout.UserID, workout.Title,
+		workout.Status, workout.CreatedAt, workout.UpdatedAt, workout.EndedAt))
+	switch {
+	case err == nil:
+		return out, true, nil
+	case errors.Is(err, pgx.ErrNoRows):
+		// The ID is already taken. It is the caller's own workout only when the
+		// owner matches; a collision with somebody else's row must not hand it
+		// over, and must not reveal that it exists either.
+		existing, findErr := s.WorkoutForUser(ctx, workout.UserID, workout.ID)
+		if findErr != nil {
+			return store.Workout{}, false, findErr
+		}
+		return existing, false, nil
+	default:
+		return store.Workout{}, false, fmt.Errorf("postgres: create workout: %w", err)
+	}
 }
 
 // WorkoutForUser scopes the lookup by owner, so a foreign workout is
@@ -199,11 +248,8 @@ func (s *Store) WorkoutForUser(ctx context.Context, userID, workoutID string) (s
 	if !ids.IsUUID(workoutID) || !ids.IsUUID(userID) {
 		return store.Workout{}, store.ErrNotFound
 	}
-	const q = `SELECT id, user_id, title, status, created_at
-	           FROM workouts WHERE id = $1 AND user_id = $2`
-	var workout store.Workout
-	err := s.pool.QueryRow(ctx, q, workoutID, userID).
-		Scan(&workout.ID, &workout.UserID, &workout.Title, &workout.Status, &workout.CreatedAt)
+	const q = `SELECT ` + workoutColumns + ` FROM workouts WHERE id = $1 AND user_id = $2`
+	workout, err := scanWorkout(s.pool.QueryRow(ctx, q, workoutID, userID))
 	switch {
 	case errors.Is(err, pgx.ErrNoRows):
 		return store.Workout{}, store.ErrNotFound
@@ -226,12 +272,12 @@ func (s *Store) InsertWorkoutSet(ctx context.Context, set store.WorkoutSet) (sto
 		set.CreatedAt = time.Now().UTC()
 	}
 
-	const insert = `INSERT INTO workout_sets (` + setColumns + `)
-	                VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+	const insert = `INSERT INTO workout_sets (` + setColumns + `, updated_at)
+	                VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $10)
 	                ON CONFLICT (user_id, client_mutation_id) DO NOTHING
-	                RETURNING ` + setColumns
+	                RETURNING ` + setColumnsWithAudit
 
-	stored, err := scanSet(s.pool.QueryRow(ctx, insert,
+	stored, err := scanAuditedSet(s.pool.QueryRow(ctx, insert,
 		set.ID, set.UserID, set.WorkoutID, set.ExerciseID, set.SetNumber,
 		set.WeightKg, set.Repetitions, set.RIR, set.ClientMutationID, set.CreatedAt))
 	switch {
@@ -239,6 +285,8 @@ func (s *Store) InsertWorkoutSet(ctx context.Context, set store.WorkoutSet) (sto
 		return stored, true, nil
 	case errors.Is(err, pgx.ErrNoRows):
 		// The unique index rejected the insert: return the row already stored.
+		// A *deleted* set still holds its slot, so a replayed creation out of
+		// the outbox answers with the deleted row instead of resurrecting it.
 		existing, findErr := s.workoutSetByMutation(ctx, set.UserID, set.ClientMutationID)
 		if findErr != nil {
 			return store.WorkoutSet{}, false, findErr
@@ -255,9 +303,9 @@ func (s *Store) InsertWorkoutSet(ctx context.Context, set store.WorkoutSet) (sto
 }
 
 func (s *Store) workoutSetByMutation(ctx context.Context, userID, clientMutationID string) (store.WorkoutSet, error) {
-	const q = `SELECT ` + setColumns + ` FROM workout_sets
+	const q = `SELECT ` + setColumnsWithAudit + ` FROM workout_sets
 	           WHERE user_id = $1 AND client_mutation_id = $2`
-	set, err := scanSet(s.pool.QueryRow(ctx, q, userID, clientMutationID))
+	set, err := scanAuditedSet(s.pool.QueryRow(ctx, q, userID, clientMutationID))
 	switch {
 	case errors.Is(err, pgx.ErrNoRows):
 		return store.WorkoutSet{}, store.ErrNotFound
@@ -267,13 +315,15 @@ func (s *Store) workoutSetByMutation(ctx context.Context, userID, clientMutation
 	return set, nil
 }
 
-// ListWorkoutSets returns the sets of a workout, scoped to its owner.
+// ListWorkoutSets returns the live sets of a workout, scoped to its owner.
+// Deleted sets are filtered out by the partial index, so a removed set
+// disappears from the "Итоги" detail without a second query.
 func (s *Store) ListWorkoutSets(ctx context.Context, userID, workoutID string) ([]store.WorkoutSet, error) {
 	if _, err := s.WorkoutForUser(ctx, userID, workoutID); err != nil {
 		return nil, err
 	}
-	const q = `SELECT ` + setColumns + ` FROM workout_sets
-	           WHERE user_id = $1 AND workout_id = $2
+	const q = `SELECT ` + setColumnsWithAudit + ` FROM workout_sets
+	           WHERE user_id = $1 AND workout_id = $2 AND deleted_at IS NULL
 	           ORDER BY set_number, created_at`
 	rows, err := s.pool.Query(ctx, q, userID, workoutID)
 	if err != nil {
@@ -283,7 +333,7 @@ func (s *Store) ListWorkoutSets(ctx context.Context, userID, workoutID string) (
 
 	out := []store.WorkoutSet{}
 	for rows.Next() {
-		set, err := scanSet(rows)
+		set, err := scanAuditedSet(rows)
 		if err != nil {
 			return nil, fmt.Errorf("postgres: scan workout set: %w", err)
 		}
@@ -299,14 +349,19 @@ type scanner interface {
 	Scan(dest ...any) error
 }
 
-func scanSet(row scanner) (store.WorkoutSet, error) {
-	var set store.WorkoutSet
-	err := row.Scan(&set.ID, &set.UserID, &set.WorkoutID, &set.ExerciseID, &set.SetNumber,
-		&set.WeightKg, &set.Repetitions, &set.RIR, &set.ClientMutationID, &set.CreatedAt)
-	return set, err
-}
-
 func isCode(err error, code string) bool {
 	var pgErr *pgconn.PgError
 	return errors.As(err, &pgErr) && pgErr.Code == code
+}
+
+// pgErrConstraint names the constraint a violation was raised on, empty when
+// the error is not a PostgreSQL error. It is what lets a caller tell two
+// foreign keys on the same table apart — "no such user" and "no such code" are
+// different answers.
+func pgErrConstraint(err error) string {
+	var pgErr *pgconn.PgError
+	if errors.As(err, &pgErr) {
+		return pgErr.ConstraintName
+	}
+	return ""
 }
