@@ -7,6 +7,8 @@ import {
   createOutboxMemoryDb,
   createSnapshotMemoryDb,
   createOutboxSync,
+  createMemoryWorkoutSummaryStore,
+  createWorkoutSummaryMemoryDb,
   deadRecords,
   pendingRecords
 } from "../src/platform/offline/index.ts";
@@ -219,11 +221,13 @@ test("РЕГРЕССИЯ H1: подходы вышедшего пользова�
 });
 
 test("отменённая тренировка не доезжает до сервера, завершённая — доезжает", async () => {
+  const summaryDb = createWorkoutSummaryMemoryDb();
   const build = () => {
     const spy = spySender();
     const queue = createWorkoutOffline({
       sync: createOutboxSync({ store: createMemoryOutboxStore(), send: spy.send, now: at("2026-09-05T10:00:00.000Z") }),
       snapshots: createMemorySnapshotStore(),
+      summaries: createMemoryWorkoutSummaryStore(summaryDb),
       now: at("2026-09-05T10:00:00.000Z")
     });
     return { spy, queue };
@@ -246,6 +250,14 @@ test("отменённая тренировка не доезжает до се�
   assert.equal(finishResult.discarded, 0);
   await completed.queue.flush(ALICE);
   assert.equal(completed.spy.calls.length, 1, "завершённая тренировка обязана досинхронизироваться");
+
+  const restartedStore = createMemoryWorkoutSummaryStore(summaryDb);
+  const localSummary = await restartedStore.load(ALICE, "w-2");
+  assert.equal(localSummary?.sets.length, 1, "итог должен пережить перезапуск приложения");
+  assert.equal(localSummary?.totals.volumeKg, 600, "локальный итог должен сохранить объём");
+
+  await restartedStore.purgeUser(ALICE);
+  assert.equal(await restartedStore.load(ALICE, "w-2"), null, "logout должен удалить локальный итог");
 });
 
 test("невалидный подход не доезжает до хранилища", async () => {

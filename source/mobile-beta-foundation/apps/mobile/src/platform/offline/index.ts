@@ -20,6 +20,8 @@ export { createMemoryOutboxStore, createOutboxMemoryDb } from "./outbox-store.ts
 
 export type { SnapshotMemoryDb, SnapshotStore } from "./snapshot-store.ts";
 export { createMemorySnapshotStore, createSnapshotMemoryDb } from "./snapshot-store.ts";
+export type { WorkoutSummaryMemoryDb, WorkoutSummaryStore } from "./workout-summary-store.ts";
+export { createMemoryWorkoutSummaryStore, createWorkoutSummaryMemoryDb } from "./workout-summary-store.ts";
 
 export type { FlushReason, FlushSummary, LogSetSender, OutboxSync, OutboxSyncDeps, OutboxSyncStatus } from "./sync.ts";
 export { createOutboxSync, toApiSetInput } from "./sync.ts";

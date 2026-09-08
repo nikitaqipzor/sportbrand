@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { useAuth } from "../auth/auth-context.tsx";
 import { getLocalWorkoutSummary } from "./local-summary.ts";
+import { getWorkoutOffline } from "../workout/runtime.ts";
 
 export { buildLocalWorkoutDetail, getLocalWorkoutSummary, rememberLocalWorkoutSummary } from "./local-summary.ts";
 import {
@@ -28,7 +29,7 @@ export type RemoteState<T> = {
 
 function useRemote<T>(
   load: (() => Promise<{ ok: true; value: T } | { ok: false; error: ApiError }>) | null,
-  fallback?: () => T | null
+  fallback?: () => T | null | Promise<T | null>
 ): RemoteState<T> {
   const [data, setData] = useState<T | null>(null);
   const [error, setError] = useState<ApiError | null>(null);
@@ -56,7 +57,7 @@ function useRemote<T>(
       setData(result.value);
       setError(null);
     } else {
-      const local = fallback?.() ?? null;
+      const local = (await fallback?.()) ?? null;
       if (local) {
         setData(local);
         setError(null);
@@ -77,12 +78,16 @@ function useRemote<T>(
 /** Итоги одной тренировки: она сама, её подходы и суммы. */
 export function useWorkoutSummary(workoutId: string | undefined): RemoteState<WorkoutDetail> {
   const { client, session } = useAuth();
+  const offline = useMemo(() => getWorkoutOffline(), []);
   const ready = Boolean(session && workoutId);
   const load = useCallback(
     () => client.getWorkout(workoutId as string),
     [client, workoutId]
   );
-  return useRemote<WorkoutDetail>(ready ? load : null, () => getLocalWorkoutSummary(workoutId));
+  return useRemote<WorkoutDetail>(
+    ready ? load : null,
+    () => session ? offline.summary(session.user.id, workoutId as string) : getLocalWorkoutSummary(workoutId)
+  );
 }
 
 /** Прогресс за окно: рекорды, недельный объём и соблюдение. */

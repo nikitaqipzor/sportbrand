@@ -8,6 +8,7 @@ import { matches, toCached } from "../../features/catalog/exercise-cache.ts";
 import type { CrashRecord, CrashStore } from "../diagnostics/crash-log.ts";
 import { CRASH_LOG_LIMIT } from "../diagnostics/crash-log.ts";
 import type { WorkoutRegistry, WorkoutRegistryEntry } from "./workout-registry.ts";
+import type { WorkoutSummaryStore } from "./workout-summary-store.ts";
 
 /**
  * Локальная база устройства.
@@ -43,6 +44,12 @@ CREATE INDEX IF NOT EXISTS outbox_user_seq ON outbox (user_id, seq);
 CREATE TABLE IF NOT EXISTS active_workout (
   user_id TEXT PRIMARY KEY,
   snapshot TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS workout_summary (
+  user_id TEXT NOT NULL,
+  workout_id TEXT NOT NULL,
+  detail TEXT NOT NULL,
+  PRIMARY KEY (user_id, workout_id)
 );
 CREATE TABLE IF NOT EXISTS exercise_cache (
   id TEXT PRIMARY KEY,
@@ -172,6 +179,34 @@ export function createSqliteSnapshotStore<T>(db: SQLite.SQLiteDatabase): Snapsho
     },
     clear: async (userId) => {
       await db.runAsync("DELETE FROM active_workout WHERE user_id = ?", userId);
+    }
+  };
+}
+
+export function createSqliteWorkoutSummaryStore(db: SQLite.SQLiteDatabase): WorkoutSummaryStore {
+  return {
+    load: async (userId, workoutId) => {
+      const row = await db.getFirstAsync<{ detail: string }>(
+        "SELECT detail FROM workout_summary WHERE user_id = ? AND workout_id = ?",
+        userId,
+        workoutId
+      );
+      return row ? JSON.parse(row.detail) : null;
+    },
+    save: async (userId, detail) => {
+      await db.runAsync(
+        `INSERT INTO workout_summary (user_id, workout_id, detail) VALUES (?, ?, ?)
+         ON CONFLICT (user_id, workout_id) DO UPDATE SET detail = excluded.detail`,
+        userId,
+        detail.id,
+        JSON.stringify(detail)
+      );
+    },
+    clear: async (userId, workoutId) => {
+      await db.runAsync("DELETE FROM workout_summary WHERE user_id = ? AND workout_id = ?", userId, workoutId);
+    },
+    purgeUser: async (userId) => {
+      await db.runAsync("DELETE FROM workout_summary WHERE user_id = ?", userId);
     }
   };
 }

@@ -5,6 +5,7 @@ import type { SnapshotStore } from "../../platform/offline/snapshot-store.ts";
 import {
   createSqliteOutboxStore,
   createSqliteSnapshotStore,
+  createSqliteWorkoutSummaryStore,
   createSqliteWorkoutRegistry,
   openLocalDatabase
 } from "../../platform/offline/sqlite.ts";
@@ -50,6 +51,16 @@ function lazyWorkoutRegistry(): WorkoutRegistry {
   };
 }
 
+function lazyWorkoutSummaryStore() {
+  const store = async () => createSqliteWorkoutSummaryStore(await openLocalDatabase());
+  return {
+    load: async (userId: string, workoutId: string) => (await store()).load(userId, workoutId),
+    save: async (userId: string, detail: import("@athletica/api-client").WorkoutDetail) => (await store()).save(userId, detail),
+    clear: async (userId: string, workoutId: string) => (await store()).clear(userId, workoutId),
+    purgeUser: async (userId: string) => (await store()).purgeUser(userId)
+  };
+}
+
 let instance: WorkoutOffline | null = null;
 
 /** Единственный экземпляр на приложение: очередь обязана быть одна. */
@@ -57,6 +68,7 @@ export function getWorkoutOffline(): WorkoutOffline {
   if (instance) return instance;
   const auth = getAuthClient();
   const registry = lazyWorkoutRegistry();
+  const summaries = lazyWorkoutSummaryStore();
   const offline = createWorkoutOffline({
     sync: createOutboxSync({
       store: lazyOutboxStore<WorkoutMutation>(),
@@ -72,7 +84,8 @@ export function getWorkoutOffline(): WorkoutOffline {
       registry
     }),
     snapshots: lazySnapshotStore<ActiveWorkout>(),
-    registry
+    registry,
+    summaries
   });
   // Выход из аккаунта стирает очередь и снимок ушедшего пользователя (H1).
   offline.attach();

@@ -5,6 +5,7 @@ import type { WorkoutMutation } from "../../platform/offline/mutations.ts";
 import type { OutboxRecord } from "../../platform/offline/outbox.ts";
 import type { SnapshotStore } from "../../platform/offline/snapshot-store.ts";
 import type { WorkoutRegistry } from "../../platform/offline/workout-registry.ts";
+import type { WorkoutSummaryStore } from "../../platform/offline/workout-summary-store.ts";
 import type { FlushSummary, OutboxSync, OutboxSyncStatus } from "../../platform/offline/sync.ts";
 import { deleteMutationId, editMutationId, statusMutationId } from "../../platform/offline/mutations.ts";
 import { registerSessionCleanup, type SessionCleanupEvent } from "../auth/session-cleanup.ts";
@@ -24,12 +25,14 @@ import {
   type StartWorkoutInput
 } from "./active-workout.ts";
 import { submitSet } from "./log-set.ts";
+import { buildLocalWorkoutDetail } from "../history/local-summary.ts";
 
 export type WorkoutOfflineDeps = {
   sync: OutboxSync;
   snapshots: SnapshotStore<ActiveWorkout>;
   /** Помнит название тренировки дольше, чем живёт её снимок. */
   registry?: WorkoutRegistry;
+  summaries?: WorkoutSummaryStore;
   now?: () => Date;
 };
 
@@ -88,6 +91,7 @@ export type WorkoutOffline = {
   onSessionEnded: (event: SessionCleanupEvent) => Promise<void>;
   /** Подписывает onSessionEnded на выход из аккаунта; вернёт отписку. */
   attach: () => () => void;
+  summary: (userId: string, workoutId: string) => Promise<import("@athletica/api-client").WorkoutDetail | null>;
 };
 
 export function createWorkoutOffline(deps: WorkoutOfflineDeps): WorkoutOffline {
@@ -147,6 +151,10 @@ export function createWorkoutOffline(deps: WorkoutOfflineDeps): WorkoutOffline {
       // Мутация ставится в очередь после подходов, а очередь идёт по seq —
       // завершение физически не может обогнать то, что завершает.
       const status = transition.workout.status;
+      if (action === "complete" && deps.summaries) {
+        const records = await deps.sync.list(userId);
+        await deps.summaries.save(userId, buildLocalWorkoutDetail(workout, records, now()));
+      }
       await deps.sync.enqueueMutation(
         userId,
         statusMutationId(workout.workoutId, status),
@@ -207,10 +215,13 @@ export function createWorkoutOffline(deps: WorkoutOfflineDeps): WorkoutOffline {
       if (!event.userId) return;
       await deps.sync.purgeUser(event.userId);
       await deps.snapshots.clear(event.userId);
+      await deps.summaries?.purgeUser(event.userId);
       await deps.registry?.purgeUser(event.userId);
     },
 
-    attach: () => registerSessionCleanup((event) => offline.onSessionEnded(event))
+    attach: () => registerSessionCleanup((event) => offline.onSessionEnded(event)),
+
+    summary: (userId, workoutId) => deps.summaries?.load(userId, workoutId) ?? Promise.resolve(null)
   };
 
   return offline;
