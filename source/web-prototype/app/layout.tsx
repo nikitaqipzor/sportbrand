@@ -2,11 +2,8 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Athletica AI — дизайн всех экранов",
-  description: "Интерактивный прототип мультиспортивного AI-фитнес приложения.",
-  other: {
-    "codex-preview": "development",
-  },
+  title: "Athletica AI · Тренировки и прогресс",
+  description: "Планируйте занятия, выбирайте упражнения и записывайте результаты в зале, бассейне, на велосипеде и на площадке.",
   icons: {
     icon: "/favicon.svg",
     shortcut: "/favicon.svg",
