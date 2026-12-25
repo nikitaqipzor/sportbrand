@@ -1,0 +1,182 @@
+[
+  {
+    "id": "chicken-breast",
+    "name": "Куриная грудка",
+    "kcal": 165,
+    "protein": 31,
+    "fat": 3.6,
+    "carbs": 0,
+    "grams": 150
+  },
+  {
+    "id": "turkey-breast",
+    "name": "Филе индейки",
+    "kcal": 135,
+    "protein": 29,
+    "fat": 1.6,
+    "carbs": 0,
+    "grams": 150
+  },
+  {
+    "id": "salmon",
+    "name": "Лосось",
+    "kcal": 208,
+    "protein": 20,
+    "fat": 13,
+    "carbs": 0,
+    "grams": 150
+  },
+  {
+    "id": "egg",
+    "name": "Яйцо куриное",
+    "kcal": 143,
+    "protein": 12.6,
+    "fat": 9.5,
+    "carbs": 0.7,
+    "grams": 55
+  },
+  {
+    "id": "cottage-cheese-5",
+    "name": "Творог 5%",
+    "kcal": 121,
+    "protein": 17,
+    "fat": 5,
+    "carbs": 1.8,
+    "grams": 200
+  },
+  {
+    "id": "greek-yogurt",
+    "name": "Йогурт греческий 2%",
+    "kcal": 73,
+    "protein": 9.9,
+    "fat": 2,
+    "carbs": 3.9,
+    "grams": 200
+  },
+  {
+    "id": "oats-dry",
+    "name": "Овсяные хлопья сухие",
+    "kcal": 379,
+    "protein": 13.2,
+    "fat": 6.5,
+    "carbs": 67.7,
+    "grams": 80
+  },
+  {
+    "id": "rice-cooked",
+    "name": "Рис белый варёный",
+    "kcal": 130,
+    "protein": 2.7,
+    "fat": 0.3,
+    "carbs": 28.2,
+    "grams": 200
+  },
+  {
+    "id": "buckwheat-cooked",
+    "name": "Гречка варёная",
+    "kcal": 110,
+    "protein": 4.2,
+    "fat": 1.1,
+    "carbs": 21.3,
+    "grams": 200
+  },
+  {
+    "id": "pasta-cooked",
+    "name": "Макароны варёные",
+    "kcal": 158,
+    "protein": 5.8,
+    "fat": 0.9,
+    "carbs": 30.9,
+    "grams": 200
+  },
+  {
+    "id": "potato-boiled",
+    "name": "Картофель варёный",
+    "kcal": 87,
+    "protein": 1.9,
+    "fat": 0.1,
+    "carbs": 20.1,
+    "grams": 250
+  },
+  {
+    "id": "banana",
+    "name": "Банан",
+    "kcal": 89,
+    "protein": 1.1,
+    "fat": 0.3,
+    "carbs": 22.8,
+    "grams": 120
+  },
+  {
+    "id": "apple",
+    "name": "Яблоко",
+    "kcal": 52,
+    "protein": 0.3,
+    "fat": 0.2,
+    "carbs": 13.8,
+    "grams": 180
+  },
+  {
+    "id": "avocado",
+    "name": "Авокадо",
+    "kcal": 160,
+    "protein": 2,
+    "fat": 14.7,
+    "carbs": 8.5,
+    "grams": 100
+  },
+  {
+    "id": "olive-oil",
+    "name": "Оливковое масло",
+    "kcal": 884,
+    "protein": 0,
+    "fat": 100,
+    "carbs": 0,
+    "grams": 10
+  },
+  {
+    "id": "almonds",
+    "name": "Миндаль",
+    "kcal": 579,
+    "protein": 21.2,
+    "fat": 49.9,
+    "carbs": 21.6,
+    "grams": 30
+  },
+  {
+    "id": "wholegrain-bread",
+    "name": "Хлеб цельнозерновой",
+    "kcal": 247,
+    "protein": 13,
+    "fat": 4.2,
+    "carbs": 41,
+    "grams": 60
+  },
+  {
+    "id": "milk-2",
+    "name": "Молоко 2%",
+    "kcal": 50,
+    "protein": 3.3,
+    "fat": 2,
+    "carbs": 4.8,
+    "grams": 250
+  },
+  {
+    "id": "whey-protein",
+    "name": "Сывороточный протеин",
+    "kcal": 390,
+    "protein": 78,
+    "fat": 6,
+    "carbs": 8,
+    "grams": 30
+  },
+  {
+    "id": "syrniki",
+    "name": "Сырники",
+    "kcal": 220,
+    "protein": 14,
+    "fat": 10,
+    "carbs": 18,
+    "grams": 200
+  }
+]

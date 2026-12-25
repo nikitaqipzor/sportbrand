@@ -2,11 +2,14 @@
 
 import { useState, useRef } from "react";
 import {
-  Activity, Bike, Bookmark, Check, ChevronRight, CircleUserRound,
-  Dumbbell, HeartPulse, ListChecks, Pencil, Plus, Settings2, Sparkles,
+  Activity, Bike, Bookmark, Check, ChevronRight,
+  Dumbbell, HeartPulse, Pencil, Plus, Settings2, Sparkles,
   Timer, Trash2, Utensils, WalletCards, Watch, Waves, X,
 } from "lucide-react";
 import "./support.css";
+import {shift,stamp} from './model';
+import {FoodPicker,Water,Trends} from './JournalPanels';
+import {mealKinds,ratings,readiness,repeatDay} from './journalTools';
 import {nutrients, dailyGoals, checkin, emptyMeal, parseNutrients, putMeal, fmt, totals, foodText, brief, weekCheckins, without, blankDay} from './journal';
 
 const sports = { gym: 'Зал', swim: 'Плавание', bike: 'Велоспорт', ball: 'Баскетбол' };
@@ -78,7 +81,7 @@ function Profile({prefs,update,navigate}) {
   return <>
     <section className="surface stack">
       <div className="split">
-        <div className="row"><span className="sp-avatar">{(prefs.name||'А')[0].toUpperCase()}</span>
+        <div className="row"><span className="sp-avatar" data-accent={prefs.avatarColor}>{(prefs.name||'А')[0].toUpperCase()}</span>
           <div>{sectionTitle(prefs.name||'Спортсмен')}<p className="muted">{prefs.goal}</p></div>
         </div>
         <button className="iconbtn" type="button" aria-label="Изменить имя" aria-expanded={editing}
@@ -88,6 +91,7 @@ function Profile({prefs,update,navigate}) {
         <input className="field" maxLength={30} value={name} aria-label="Имя" onChange={e=>setName(e.target.value)}/>
         <button className="btn" disabled={!name.trim()}>Сохранить</button>
       </form>}
+      <details><summary>Цвет аватара</summary><div className="wrap">{['Мята','Лаванда','Песок','Океан'].map(color=><button key={color} className="sp-avatar" data-accent={color} aria-label={color} aria-pressed={(prefs.avatarColor||'Мята')===color} onClick={()=>update({avatarColor:color})}>{(prefs.name||'А')[0].toUpperCase()}</button>)}</div></details>
       <div className="wrap">{prefs.sports.map(x=><span className="sp-tag" key={x}>{sports[x]||x}</span>)}</div>
       {prefs.limits.length>0 && <p className="meta">Требуют внимания: {prefs.limits.join(', ')}</p>}
       <button className="btn soft wide" type="button" onClick={()=>navigate('setup')}><Settings2 size={18}/>Настроить профиль</button>
@@ -122,13 +126,14 @@ function Rating({title,first,last,value,onChange}){
   </fieldset>
 }
 
-function Wellness({prefs,today,update}){
+function Wellness({prefs,today,update,history,navigate}){
   const records=prefs.checkins||{}, saved=records[today];
   const [form,setForm]=useState(saved||blankDay);
   const [editing,setEditing]=useState(!saved);
   const [error,setError]=useState('');
   const prev=recent(records,today);
   const week=weekCheckins(records,today);
+  const status=readiness(saved);
   const [confirm,ask]=useState(false);
   function save(e){
     e.preventDefault();
@@ -143,14 +148,25 @@ function Wellness({prefs,today,update}){
       <div><span className="meta">Энергия</span><b>{entry.energy}/5</b></div>
       <div><span className="meta">Восстановление</span><b>{entry.recovery}/5</b></div>
     </div>
+    <div className="wrap">{Object.entries(ratings).map(([key,label])=>entry[key]?<span className="sp-tag" key={key}>{label} {entry[key]}/5</span>:null)}</div>
+    {!!entry.discomfort?.length&&<p className="meta">Дискомфорт · {entry.discomfort.join(', ')}</p>}
     {entry.note && <p className="muted">{entry.note}</p>}
   </div>;
   return <>
     <section className="surface stack">
-      <div className="split">{sectionTitle('Сегодня')}<span className="meta">{dateLabel(today)}</span></div>
+      <div className="split">{sectionTitle(today===stamp()?'Сегодня':'Запись за день')}<span className="meta">{dateLabel(today)}</span></div>
       {!editing && saved ? <>
         {summary(saved)}
-        {confirm?<div className="notebox stack">Удалить сегодняшнюю запись?
+        {status&&<div className="notebox stack">
+          <b>Самооценка готовности · {status.score} из 100</b>
+          <p className="meta">Среднее ваших оценок по шкале от 1 до 5, умноженное на 20. Стресс и усталость учитываются в обратном порядке. Часы сна в расчёт не входят. Это субъективная оценка, без медицинских выводов.</p>
+          {saved.discomfort?.length>0&&<p>Вы отметили дискомфорт. Не продолжайте болезненные движения.</p>}
+          {today===stamp()&&(saved.discomfort?.length>0||saved.energy<=2||saved.recovery<=2)&&<>
+            <p>Можно перенести занятие. Выберите новую дату в плане и подтвердите перенос.</p>
+            <button className="btn soft" onClick={()=>navigate('plan')}>Посмотреть план</button>
+          </>}
+        </div>}
+        {confirm?<div className="notebox stack">Удалить запись за {dateLabel(today)}?
          <div className="wrap"><button className="btn soft" onClick={()=>ask(false)}>Оставить</button>
           <button className="btn ghost danger" onClick={()=>{update({checkins:without(records,today)});setForm(blankDay);ask(false);setEditing(true)}}>Удалить</button>
          </div></div>:<button className="textlink danger" onClick={()=>ask(true)}>Удалить запись</button>}
@@ -161,6 +177,14 @@ function Wellness({prefs,today,update}){
         </label>
         <Rating title="Энергия" first="Мало сил" last="Много сил" value={form.energy} onChange={energy=>setForm({...form,energy})}/>
         <Rating title="Восстановление" first="Есть усталость" last="Полное" value={form.recovery} onChange={recovery=>setForm({...form,recovery})}/>
+        <details><summary>Качество сна, стресс и усталость</summary>
+          <div className="stack">
+            {Object.entries(ratings).map(([k,label])=><Rating key={k} title={label} first={k==='quality'?'Плохо':'Минимум'} last={k==='quality'?'Хорошо':'Максимум'} value={form[k]} onChange={n=>setForm({...form,[k]:form[k]===n?undefined:n})}/>)}
+          </div>
+        </details>
+        <details><summary>Зоны дискомфорта · {form.discomfort?.length||0}</summary>
+         <div className="wrap">{limits.map(area=><button key={area} type="button" className={'pill'+(form.discomfort?.includes(area)?' on':'')} aria-pressed={!!form.discomfort?.includes(area)} onClick={()=>setForm({...form,discomfort:toggle(form.discomfort||[],area)})}>{area}</button>)}</div>
+        </details>
         <label className="sp-item">Заметка
           <textarea className="field" rows={2} maxLength={320} placeholder="Необязательно" value={form.note} onChange={e=>setForm({...form,note:e.target.value})}/>
         </label>
@@ -172,19 +196,22 @@ function Wellness({prefs,today,update}){
     </section>
     {week&&<section className="surface stack">{sectionTitle('Среднее за 7 дней')}
      <p className="meta">Заполнено дней: {week.count} из 7. Пропуски не учитываются.</p>{summary(week)}</section>}
+    <Trends wellness prefs={prefs} history={history} today={today}/>
     {prev.length>0 && <section className="surface stack">{sectionTitle('Последние записи')}
       {prev.map(date=><details key={date}><summary>{dateLabel(date)} · сон {display(records[date].sleep)} ч</summary>{summary(records[date])}</details>)}
     </section>}
   </>
 }
 
-function NutrientFields({draft,update}){
- return <div className="sp-pair">{nutrients.map(([k,label,unit])=><label key={k} className="sp-item">{label}, {unit}
+function NutrientFields({draft,update,prefix=''}){
+ return <div className="sp-pair">{nutrients.map(([k,label,unit])=><label key={k} className="sp-item">{prefix}{label}, {unit}
    <input className="field" inputMode="decimal" value={draft[k]??''} placeholder="—" onChange={e=>update({...draft,[k]:e.target.value})}/>
  </label>)}</div>
 }
 function Nutrition({prefs,today,update}){
  const log=prefs.food||{},list=log[today]||[],goals=dailyGoals(prefs),values=totals(list);
+ const yesterday=log[shift(today,-1)]||[];
+ const [copy,askCopy]=useState(false);
  const prev=recent(Object.fromEntries(Object.entries(log).filter(([,a])=>a.length)),today);
  const [draft,edit]=useState(emptyMeal),[pending,ask]=useState(null),[goalDraft,setGoals]=useState(null);
  const [err,problem]=useState(''),[errGoal,problemGoal]=useState(''),[notice,say]=useState('');
@@ -209,10 +236,10 @@ function Nutrition({prefs,today,update}){
  const someGoal=Object.values(goals).some(n=>n!=null);
  return <>
   <section className="surface stack">
-   <div className="split wrapline">{sectionTitle('Сегодня · '+dateLabel(today))}<button className="textlink" onClick={()=>{setGoals(goalDraft?null:goals);problemGoal('');say('')}}>{goalDraft?'Закрыть':someGoal?'Изменить цели':'Задать цели'}</button></div>
+   <div className="split wrapline">{sectionTitle((today===stamp()?'Сегодня · ':'Питание · ')+dateLabel(today))}<button className="textlink" onClick={()=>{setGoals(goalDraft?null:goals);problemGoal('');say('')}}>{goalDraft?'Закрыть':someGoal?'Изменить цели':'Задать цели'}</button></div>
    {goalDraft?<form className="stack" onSubmit={saveGoals}>
     <p className="meta">Ваши цели на день. Оставьте поле пустым, чтобы убрать цель.</p>
-    <NutrientFields draft={goalDraft} update={setGoals}/>
+    <NutrientFields prefix="Цель · " draft={goalDraft} update={setGoals}/>
     {errGoal&&<p className="sp-error" role="alert">{errGoal}</p>}
     <div className="sp-actions"><button type="button" className="btn soft" onClick={()=>setGoals(null)}>Отмена</button><button className="btn">Сохранить цели</button></div>
    </form>:<>
@@ -221,6 +248,7 @@ function Nutrition({prefs,today,update}){
      return <div className={'sp-macro sp-'+k} key={k}>
       <span>{label}</span><strong>{value===null?'—':fmt(value)+' '+unit+(missing?'*':'')}</strong>
       {goal!=null&&<><small>из {fmt(goal)} {unit}</small>{value!==null&&<progress className="sp-meter" aria-label={label} max={goal} value={Math.min(goal,value)}/>}</>}
+      {goal!=null&&!missing&&<small>{value>goal?'Сверх цели ':'Осталось '}{fmt(Math.abs(goal-(value||0)))} {unit}</small>}
      </div>
     })}</div>
     {Object.values(values).some(v=>v.value!==null&&v.missing>0)&&<p className="meta">* Сумма по заполненным полям. В части блюд значение отсутствует.</p>}
@@ -229,8 +257,18 @@ function Nutrition({prefs,today,update}){
    {notice&&<p className="notebox" role="status">{notice}</p>}
   </section>
   <section className="surface stack">
+   <FoodPicker prefs={prefs} update={update} fields={NutrientFields} select={row=>{
+      edit({...row,id:draft.id,meal:draft.meal});problem('');say('');
+      form.current?.scrollIntoView({block:'center'});
+   }}/>
+   {yesterday.length>0&&!draft.id&&(copy?<div className="notebox stack">Добавить все записи за {dateLabel(shift(today,-1))} к текущим?
+    <div className="sp-actions"><button className="btn soft" onClick={()=>askCopy(false)}>Отмена</button>
+    <button className="btn" onClick={()=>{save(repeatDay(list,yesterday,crypto.randomUUID()),'Записи скопированы');askCopy(false)}}>Скопировать</button></div>
+   </div>:<button className="textlink" onClick={()=>askCopy(true)}>Повторить предыдущий день</button>)}
    <form ref={form} className="stack" onSubmit={commit}>
     {sectionTitle(draft.id?'Изменить запись':'Добавить приём пищи')}
+    <div className="wrap">{mealKinds.map(meal=><button key={meal} type="button" className={'pill'+((draft.meal||mealKinds[0])===meal?' on':'')} aria-pressed={(draft.meal||mealKinds[0])===meal} onClick={()=>edit({...draft,meal})}>{meal}</button>)}</div>
+    {draft.grams&&<p className="meta">Расчёт на {fmt(draft.grams)} г</p>}
     <label className="sp-item">Блюдо или приём пищи
      <input className="field" maxLength={60} placeholder="Например, омлет с сыром" value={draft.name} onChange={e=>edit({...draft,name:e.target.value})}/>
     </label>
@@ -241,41 +279,33 @@ function Nutrition({prefs,today,update}){
      <button className="btn">{draft.id?'Сохранить изменения':<><Plus size={18}/>Добавить</>}</button></div>
    </form>
    {list.length>0&&<div className="sp-links">{list.map(m=><div className="sp-meal" key={m.id}>
-    <div><b>{m.name}</b><p className="meta">{foodText([m])}</p></div>
+    <div><b>{m.name}</b><p className="meta">{[m.meal,m.grams&&fmt(m.grams)+' г',foodText([m])].filter(Boolean).join(' · ')}</p></div>
     {pending===m.id?<><button className="btn soft" onClick={()=>save(list.filter(x=>x.id!==m.id),'Запись удалена')}>Удалить</button>
       <button className="iconbtn" aria-label="Отмена удаления" onClick={()=>ask(null)}><X size={18}/></button></>:
     <><button className="iconbtn" aria-label={'Изменить: '+m.name} onClick={()=>{ask(null);problem('');say('');edit({...m});form.current?.scrollIntoView({block:'center'})}}><Pencil size={17}/></button>
       <button className="iconbtn" aria-label={'Удалить: '+m.name} onClick={()=>ask(m.id)}><Trash2 size={18}/></button></>}
    </div>)}</div>}
   </section>
+  <Water {...{today,prefs,update}}/>
+  <Trends prefs={prefs} today={today}/>
   {prev.length>0&&<section className="surface stack">{sectionTitle('Последние дни')}
    {prev.map(date=><details key={date}><summary>{dateLabel(date)} · {foodText(log[date])}</summary>
-    {log[date].map(m=><p className="muted" key={m.id}>{m.name} · {foodText([m])}</p>)}
+    {log[date].map(m=><div className="sp-meal" key={m.id}><div>{m.name} · {foodText([m])}</div>
+      <button className="textlink" onClick={()=>{edit({...m,id:undefined});problem('');say('');form.current?.scrollIntoView({block:'center'})}}>Повторить</button></div>)}
    </details>)}<p className="meta">* Учтены только заполненные поля.</p>
   </section>}
  </>
 }
 
 
+// Compact day summary for embedded journal previews. The full trainer is routed by Fitness.
 function Coach({prefs,plans,today,history,navigate,active}){
-  const [which,setWhich]=useState(0);
-  const questions=brief({prefs,plans,today,history,active});
-  const [,answer,label,to]=questions[which];
-  return <>
-    <section className="surface stack">
-      <div className="row"><Sparkles size={20}/>{sectionTitle('Обзор дневника')}</div>
-      <p className="muted">Цель: {prefs.goal.toLocaleLowerCase('ru-RU')}.</p>
-      {prefs.limits?.length>0&&<p className="meta">Вы отметили: {prefs.limits.join(', ')}. Эти заметки не меняют план автоматически.</p>}
-      <div className="wrap">{questions.map(([q],i)=><button key={q} className={'pill'+(which===i?' on':'')} aria-pressed={which===i} onClick={()=>setWhich(i)}>{q}</button>)}</div>
-      <p className="notebox" aria-live="polite">{answer}</p>
-      <button className="btn wide" onClick={()=>navigate(to)}>{label}</button>
-      <p className="meta">Ответы составлены по записям на этом устройстве. Онлайн-чат с ИИ пока не подключён.</p>
-    </section>
-    <section className="surface sp-links">
-      <LinkRow icon={ListChecks} label="Подобрать упражнение" action={()=>navigate('library')}/>
-      <LinkRow icon={CircleUserRound} label="Мои цели и ограничения" action={()=>navigate('setup')}/>
-    </section>
-  </>
+  const [,answer,label,to]=brief({prefs,plans,today,history,active})[0];
+  return <section className="surface stack">
+    <div className="row"><Sparkles size={20}/>{sectionTitle('Обзор дневника')}</div>
+    <p className="notebox">{answer}</p>
+    <button className="btn" onClick={()=>navigate(to)}>{label}</button>
+  </section>
 }
 
 function Info({page,navigate}) {

@@ -1,4 +1,5 @@
 import { get, shift, minutes, numSets, plural } from './model';
+import {mealKinds, ratings} from './journalTools';
 export const fmt = n => Number(n).toLocaleString('ru-RU',{maximumFractionDigits:1});
 export const nutrients = [
  ['protein','Белки','г'], ['fat','Жиры','г'], ['carbs','Углеводы','г'], ['kcal','Калории','ккал']
@@ -29,6 +30,8 @@ export function putMeal(list,draft,id){
  const name=draft.name?.trim();
  if(!name)throw Error('Введите название блюда или приёма пищи.');
  const row={id:draft.id||id,name,...parseNutrients(draft)};
+ row.meal=mealKinds.includes(draft.meal)?draft.meal:mealKinds[0];
+ if(draft.grams>0)row.grams=Number(draft.grams);
  if(draft.id){
   if(!list.some(m=>m.id===draft.id))throw Error('Этой записи уже нет в дневнике.');
   return list.map(m=>m.id===draft.id?row:m)
@@ -49,7 +52,13 @@ export function checkin(data){
  const sleep=readNumber(data.sleep,24,'Сон, ч');
  if(sleep===null)throw Error('Укажите часы сна, например 7,5.');
  if(![data.energy,data.recovery].every(n=>Number.isInteger(n)&&n>=1&&n<=5))throw Error('Оцените энергию и восстановление по шкале от 1 до 5.');
- return {energy:data.energy,recovery:data.recovery,sleep,note:String(data.note||'').trim().slice(0,320)}
+ const extra={};
+ for(const k of Object.keys(ratings))if(data[k]!=null){
+   if(!Number.isInteger(data[k])||data[k]<1||data[k]>5)throw Error('Выберите оценку от 1 до 5.');
+   extra[k]=data[k];
+ }
+ if(Array.isArray(data.discomfort))extra.discomfort=data.discomfort.filter(s=>typeof s==='string');
+ return {...extra,energy:data.energy,recovery:data.recovery,sleep,note:String(data.note||'').trim().slice(0,320)}
 }
 export function weekCheckins(log,today){
  const days=Array.from({length:7},(_,i)=>log[shift(today,i-6)]).filter(Boolean);

@@ -65,3 +65,17 @@
 .fit .support .sp-tag{background:var(--mint);color:var(--green)}
 @media(max-width:620px){.fit .support .sp-macros{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}}
 @media(max-width:380px){.fit .support .sp-macro{padding:12px 10px}.fit .support .sp-macro strong{font-size:1.15rem}.fit .support .sp-item{font-size:.88rem}}
+
+.support .sp-chart{display:flex;align-items:stretch;gap:clamp(2px,1vw,9px);height:136px;border-bottom:1px solid var(--line);background:repeating-linear-gradient(to top,transparent 0 33px,var(--line) 33px 34px)}
+.support .sp-chart>div{display:flex;flex:1;justify-content:center;align-items:flex-end;gap:1px}
+.support .sp-chart i{display:block;flex:1;max-width:34px;border-radius:5px 5px 0 0;background:var(--green)}
+.support .sp-chart i+i{background:#638ed9}
+.support details[open]>summary{margin-bottom:14px}
+.fit[data-theme=dark] .support .sp-macro{color:var(--ink);background:var(--mint);--track:var(--green)}
+.fit[data-theme=dark] .support .sp-macro .sp-meter,.fit[data-theme=dark] .support .sp-macro .sp-meter::-webkit-progress-bar{background-color:var(--line)}
+@media(max-width:480px){.support .sp-chart{gap:2px}.support .sp-actions>.field{max-width:100%}}
+.fit[data-theme=dark] .support .sp-error{color:#ffb7ad}
+.support .sp-avatar[data-accent="Лаванда"]{background:#dee1ff;color:#343865}
+.support .sp-avatar[data-accent="Песок"]{background:#ffebce;color:#6b390b}
+.support .sp-avatar[data-accent="Океан"]{background:#cfebff;color:#144369}
+.support .sp-avatar[aria-pressed=true]{outline:2px solid var(--green);outline-offset:2px}
