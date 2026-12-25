@@ -159,10 +159,10 @@ test("every exercise has a reachable card, its own search hits and a supported a
     }
    }
  }
- assert.equal(guidedIDs.length,10);
+ assert.equal(guidedIDs.length,918);
  assert.ok(first.plans['2026-12-12'].ids.every(i=>guidedIDs.includes(i)));
  const shown=render(Catalog,{filters:{...m.freshFilters(),video:true},prefs:first.prefs,favorites:[],recents:[]});
- assert.equal((shown.match(/class="exercise-row"/g)||[]).length,10);
+ assert.equal((shown.match(/class="exercise-row"/g)||[]).length,24);
 });
 
 test("daily food entries: previous data, partial totals, edits, deletion, comma decimals and goals",async()=>{

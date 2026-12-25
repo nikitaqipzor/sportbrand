@@ -67,7 +67,31 @@ const server = http.createServer(async (req, res) => {
       if (!file.startsWith(root + sep) || !types[extname(file)])
         return send(404, {});
       const data = await readFile(file);
-      res.writeHead(200, { "Content-Type": types[extname(file)] });
+      if (extname(file) === ".mp4") {
+        res.setHeader("Accept-Ranges", "bytes");
+        const range = req.headers.range?.match(/^bytes=(\d+)-(\d*)$/);
+        if (range) {
+          const start = Number(range[1]),
+            end = Math.min(
+              data.length - 1,
+              range[2] ? Number(range[2]) : data.length - 1,
+            );
+          if (start > end) {
+            res.writeHead(416, { "Content-Range": "bytes */" + data.length });
+            return res.end();
+          }
+          res.writeHead(206, {
+            "Content-Type": "video/mp4",
+            "Content-Length": end - start + 1,
+            "Content-Range": "bytes " + start + "-" + end + "/" + data.length,
+          });
+          return res.end(data.subarray(start, end + 1));
+        }
+      }
+      res.writeHead(200, {
+        "Content-Type": types[extname(file)],
+        "Content-Length": data.length,
+      });
       return res.end(data);
     }
     const post = req.method === "POST";

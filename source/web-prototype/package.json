@@ -15,7 +15,8 @@
     "beta": "node scripts/spa.mjs && node scripts/server.mjs",
     "build:web": "node scripts/spa.mjs",
     "serve": "node scripts/server.mjs",
-    "e2e":"playwright test","typecheck": "tsc --noEmit"
+    "e2e": "playwright test",
+    "typecheck": "tsc --noEmit"
   },
   "dependencies": {
     "@base-ui/react": "^1.7.0",
@@ -48,6 +49,8 @@
   "devDependencies": {
     "@cloudflare/vite-plugin": "1.37.1",
     "@cloudflare/workers-types": "^4.20260702.1",
+    "@ffmpeg-installer/ffmpeg": "^1.1.0",
+    "@napi-rs/canvas": "^1.2.1",
     "@playwright/test": "^1.66.1",
     "@tailwindcss/postcss": "4.2.1",
     "@types/node": "22.19.19",

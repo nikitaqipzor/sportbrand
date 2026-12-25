@@ -1,7 +1,7 @@
 import {CustomExercises,Trend} from './CustomExercises';
 import {useState,useMemo} from 'react';
 import {Search, X, SlidersHorizontal, Bookmark, Clock3, LibraryBig, Check, ChevronRight, Repeat2, HeartPulse, Clock4, Layers, Frown, CircleMinus, Flame, Play} from 'lucide-react';
-import {Motion,Instructions,guided,guidedIDs} from './Motion';
+import {Motion,Instructions,guided,guidedIDs,detailed} from './Motion';
 import {Anatomy,Art,Item,SportIcon,Book} from './Elements';
 import {get, search, sections, alternatives, sportNames, gearNames, zoneNames, plural, freshFilters, setText, format} from './model';
 
@@ -19,7 +19,7 @@ export function Library({state,update,browse,side,setSide,zone,setZone,favorites
  <div className="split"><h2 className="section-title">Карта мышц</h2><div className="switch">{[['front','Спереди'],['back','Сзади']].map(([s,t])=><button key={s} aria-pressed={s===side} onClick={()=>{setSide(s);if((s==='front'&&['back','glutes'].includes(zone))||(s==='back'&&['chest','abs'].includes(zone)))setZone(s==='back'?'back':'chest')}}>{t}</button>)}</div></div>
  <div className="atlas"><Anatomy side={side} selected={zone} onPick={pick}/><div className="zones">{groups.map(([k,v])=><button key={k} aria-pressed={zone===k} onClick={()=>pick(k)}>{v}{k===zone&&<Check size={16}/>}</button>)}</div></div>
  <button className="btn wide" onClick={()=>browse({zone,sport:'gym'})}>{zoneNames[zone]} · {plural(count)}</button></section>
- <div className="stack"><section className="surface stack"><h2 className="section-title">Моя библиотека</h2>{state&&<CustomExercises {...{state,update,onOpen}}/>}<button className="film-banner" onClick={()=>browse({video:true})}><span><Play size={20} fill="currentColor"/></span><span><b>С видео · {guidedIDs.length}</b><small>Техника движения по шагам</small></span><ChevronRight size={18}/></button><div className="wrap"><button className="pill" onClick={()=>browse({mode:'fav'})}><Bookmark size={17}/> Избранное · {favorites.length}</button><button className="pill" onClick={()=>browse({mode:'recent'})}><Clock3 size={17}/>Недавние · {recents.length}</button></div>{recents.length>0&&<Item id={recents[0]} sub="Последний просмотр" onOpen={onOpen}/>}</section>
+ <div className="stack"><section className="surface stack"><h2 className="section-title">Моя библиотека</h2>{state&&<CustomExercises {...{state,update,onOpen}}/>}<button className="film-banner" onClick={()=>browse({video:true})}><span><Play size={20} fill="currentColor"/></span><span><b>С видео · {guidedIDs.length}</b><small>Короткие схемы и разборы</small></span><ChevronRight size={18}/></button><div className="wrap"><button className="pill" onClick={()=>browse({mode:'fav'})}><Bookmark size={17}/> Избранное · {favorites.length}</button><button className="pill" onClick={()=>browse({mode:'recent'})}><Clock3 size={17}/>Недавние · {recents.length}</button></div>{recents.length>0&&<Item id={recents[0]} sub="Последний просмотр" onOpen={onOpen}/>}</section>
  <section className="surface stack"><h2 className="section-title">Вид спорта</h2><div className="sportgrid">{sports.map(([key,name])=><button key={key} onClick={()=>browse({sport:key})}><SportIcon sport={key} size={23}/><b>{name}</b><small>{search({sport:key}).length}</small></button>)}</div></section>
  <section className="surface stack"><h2 className="section-title">Инвентарь</h2><div className="wrap">{gyms.map(k=><button className="pill" key={k} onClick={()=>browse({gear:k,sport:'gym'})}>{gearNames[k]}</button>)}</div></section></div>
  </div></div>
@@ -71,6 +71,7 @@ export function Exercise({id,prefs,update,choose,toggle,favorites,history,select
  {guided(id)?<Motion key={id} id={id} name={ex.display}/>:hasImage?<div className="bigart">{id===16?<img src="/exercise-lat-pulldown.png" alt="Фазы тяги нейтральным хватом"/>:<Art id={id}/>}</div>:ex.zones.length?<div className="anatomy-sample"><Anatomy selected={ex.zones} side={side}/><div><span className="label">Зоны нагрузки</span><h3>{ex.zones.map(k=>zoneNames[k]).join(', ')}</h3></div></div>:<div className="subhero"><SportIcon sport={ex.sport} size={42}/><b>{ex.id>=10000?"Своё упражнение":sections[ex.sec]}</b></div>}
  {id!==19&&guided(id)&&hasImage&&<details className="disclose"><summary>Посмотреть иллюстрацию</summary>
  <div className="bigart">{id===16?<img src="/exercise-lat-pulldown.png" alt="Фазы тяги нейтральным хватом"/>:<Art id={id}/>}</div></details>}
+ {guided(id)&&!detailed(id)&&ex.zones.length>0&&<details className="disclose"><summary>Зоны нагрузки</summary><div className="anatomy-sample"><Anatomy selected={ex.zones} side={side}/><span>{ex.zones.map(k=>zoneNames[k]).join(", ")}</span></div></details>}
  {ex.variants.length>1&&<div className="stack"><h3>Вариант выполнения</h3><div className="wrap">{ex.variants.map(v=><button key={v} className={'pill '+(v===id?'on':'')} aria-pressed={v===id} onClick={()=>choose(v)}>{get(v).variant}{guided(v)&&<Play size={14} aria-label="Есть видео"/>}</button>)}</div></div>}
  <div className="mini-data"><div><span className="label">Инвентарь</span><b>{ex.eq}</b></div><div><span className="label">Ориентир</span><b>{ex.vol}</b></div></div>
  </div></div>
@@ -78,8 +79,8 @@ export function Exercise({id,prefs,update,choose,toggle,favorites,history,select
  <div className="switch"><button aria-pressed={panel==='tech'} onClick={()=>setPanel('tech')}>Техника</button><button aria-pressed={panel==='history'} onClick={()=>setPanel('history')}>Мои результаты</button></div>
  {panel==='tech'?<>
  <div><span className="label">Основная нагрузка</span><p>{ex.target}</p></div>
- {guided(id)?<Instructions id={id}/>:<div><h3>{ex.id>=10000?"Мои заметки":"Подсказка из справочника"}</h3><ol className="tips">{ex.tech.replace(/\.$/,'').split(/;\s*/).map((s,i)=><li key={i}>{s.charAt(0).toUpperCase()+s.slice(1)}.</li>)}</ol></div>}
- <details className="disclose"><summary>В справочнике</summary><b>{ex.name}</b>{guided(id)&&<p>{ex.tech}</p>}<p className="muted">{ex.id>=10000?"Своё упражнение":sections[ex.sec]} · № {id}</p></details>
+ {detailed(id)?<Instructions id={id}/>:<div><h3>{ex.id>=10000?"Мои заметки":"Подсказка из справочника"}</h3><ol className="tips">{ex.tech.replace(/\.$/,'').split(/;\s*/).map((s,i)=><li key={i}>{s.charAt(0).toUpperCase()+s.slice(1)}.</li>)}</ol></div>}
+ <details className="disclose"><summary>В справочнике</summary><b>{ex.name}</b>{detailed(id)&&<p>{ex.tech}</p>}<p className="muted">{ex.id>=10000?"Своё упражнение":sections[ex.sec]} · № {id}</p></details>
  </>:attempts.length?<><Trend attempts={attempts}/>{best>0&&<div className="notebox">Лучший вес · {best} кг</div>}{attempts.map((a,i)=><div className="stack" key={i}><b>{format(a.date,{day:'numeric',month:'long',year:'numeric'})}</b><p>{a.sets.map(setText).join(' / ')}</p></div>)}</>:<div className="notebox">Запишите подход и завершите тренировку. Здесь появятся результаты именно этого варианта.</div>}
  <button className="btn wide" onClick={()=>select(id)}>{cta}</button>
  {prefs&&update&&<button className="textlink" aria-pressed={hidden} onClick={()=>update({prefs:{...prefs,excluded:hidden?excluded.filter(x=>x!==id):[...excluded,id]}})}>{hidden?"Вернуть в подбор программы":"Исключить из будущих программ"}</button>}

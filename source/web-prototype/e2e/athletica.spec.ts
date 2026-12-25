@@ -270,3 +270,24 @@ test('coach preview stays local until confirmed, pain blocks changes',async({pag
   await nav(page,'Сегодня');
   await expect(page.locator('main')).toContainText('65 мин');
 });
+test('technique videos across all sports: playback, slow mode and offline replay',async({page,context})=>{
+  await demo(page)
+  await page.evaluate(async()=>{await navigator.serviceWorker.ready})
+  await page.reload()
+  for (const id of [1,19,710,784,918,1]){
+    await nav(page,'Библиотека')
+    await page.getByLabel('Поиск по всей библиотеке').fill(String(id))
+    await click(page,'Найти')
+    await page.locator('.exercise-open').click()
+    const video=page.locator('video')
+    await expect(video).toHaveAttribute('src','/technique/'+id+'.mp4')
+    await click(page,'Смотреть')
+    await expect.poll(()=>video.evaluate(v=>(v as HTMLVideoElement).currentTime)).toBeGreaterThan(.05)
+    await click(page,'0,5×')
+    await expect(video).toHaveJSProperty('playbackRate',.5)
+    await click(page,'В начало')
+    await expect(video).toHaveJSProperty('paused',true)
+    if(id===918)await context.setOffline(true)
+  }
+  await context.setOffline(false)
+})
