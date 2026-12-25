@@ -246,3 +246,27 @@ test('daily session remains available without network after PWA install',async({
 });
 
 
+test('custom exercise survives a reload and can be added to plan',async({page})=>{
+  await demo(page);
+  await nav(page,'Библиотека');
+  await page.getByText(/Свои упражнения · 0/).click();
+  await page.locator('input[name=name]').fill('Тестовая тяга');
+  await click(page,'Создать упражнение');
+  await click(page,'Добавить на сегодня');
+  await page.reload();
+  await nav(page,'План');
+  await expect(page.locator('main')).toContainText('Тестовая тяга');
+});
+test('coach preview stays local until confirmed, pain blocks changes',async({page})=>{
+  await demo(page);
+  await page.locator('.railmore').getByText('Тренер',{exact:true}).click();
+  await click(page,'У меня 30 минут');
+  await expect(button(page,'Применить к плану')).toBeVisible();
+  await click(page,'Отмена');
+  await page.getByLabel('Вопрос тренеру').fill('Болит плечо, хочу 20 минут');
+  await click(page,'Отправить');
+  await expect(page.locator('main')).toContainText('Прервите движение');
+  await expect(button(page,'Применить к плану')).toHaveCount(0);
+  await nav(page,'Сегодня');
+  await expect(page.locator('main')).toContainText('65 мин');
+});

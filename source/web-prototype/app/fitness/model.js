@@ -4,7 +4,7 @@ import * as S from './session';
 
 export const catalog = buildCatalog(source);
 export const { all, get, search, alternatives } = catalog;
-export const sportNames={gym:'Зал',swim:'Плавание',bike:'Велоспорт',ball:'Баскетбол'};
+export const sportNames={gym:'Зал',swim:'Плавание',bike:'Велоспорт',ball:'Баскетбол',mixed:'Смешанная'};
 export const gearNames={machine:'Тренажёры',dumbbell:'Гантели',barbell:'Штанга',body:'Свой вес',band:'Резинки',kettlebell:'Гири',trx:'Петли TRX',other:'Другой инвентарь'};
 export const zoneNames={chest:'Грудь',back:'Спина',shoulders:'Плечи',arms:'Руки',abs:'Пресс и кор',glutes:'Ягодицы',legs:'Ноги'};
 export const sections=['','Тренажёры и блоки','Резинки и эспандеры','Гимнастическая палка','Пресс и кор','Разминка','Скакалка','Гири','Медболы','Фитбол','Гантели','Штанга','Собственный вес','Петли TRX','Турник и брусья','Мобильность суставов','Заминка','Растяжка','Массаж и МФР','Прыжки','Баланс и BOSU','Тяжёлые канаты','Сани','Мешок с песком','Лэндмайн','Хват и переноски','Стопа и голеностоп','Лестница и конусы','Дыхание','Плавание: техника','Старты и повороты','Ведение и броски','Защита и подбор','Техника езды','Каденс и интервалы'];
@@ -26,14 +26,14 @@ export function weekDays(day){const first=shift(day,-((dateOf(day).getDay()+6)%7
 export function plural(n,forms=['упражнение','упражнения','упражнений']){
  return n+' '+forms[(n%100>=11&&n%100<=14)?2:n%10===1?0:n%10>=2&&n%10<=4?1:2]
 }
-export const setText=v=>[['weight','кг'],['reps','повт.'],['meters','м'],['seconds','с']].filter(([k])=>v[k]!=null).map(([k,u])=>v[k]+' '+u).join(' × ');
+export const setText=v=>[['weight','кг'],['reps','повт.'],['meters','м'],['seconds','с']].filter(([k])=>v[k]!=null).map(([k,u])=>Number(v[k]).toLocaleString('ru-RU')+' '+u).join(' × ');
 export const numSets=w=>w.items.reduce((n,m)=>n+m.sets.length,0);
 export const minutes=seconds=>Math.max(1,Math.round(seconds/60));
 export const freshFilters=()=>({q:'',zone:'',sport:'',gear:'',level:'',section:0,mode:'all',video:false,limit:24,own:false});
 export const storageKey='athletica:athlete:v3';
 export function initial(today){
  const plans={};[0,1,6,2,6,3,4].forEach((n,i)=>{plans[shift(today,i)]=presets[n]});
- return {prefs:{name:'',goal:'Стать сильнее',sports:Object.keys(sportNames),gear:Object.keys(gearNames),rest:60,limits:[],food:{},checkins:{}},favorite:[],recent:[],plans,templates:[],active:null,history:[]};
+ return {prefs:{name:'',goal:'Стать сильнее',onboarded:false,sports:Object.keys(sportNames).filter(k=>k!=='mixed'),gear:Object.keys(gearNames),rest:60,limits:[],food:{},checkins:{}},favorite:[],recent:[],plans,templates:[],active:null,history:[]};
 }
 export function readState(today){
  const raw=localStorage.getItem(storageKey);
@@ -46,6 +46,7 @@ export function complete(state){
  const s=state.active;
  if(!s)return state;
  const result={...S.finish(s),date:s.date,title:s.title,sport:s.sport};
+ const sports=new Set(result.items.filter(i=>i.sets.length).map(i=>get(i.id).sport));result.sport=sports.size>1?'mixed':[...sports][0]||s.sport;
  if(!numSets(result))return {...state,active:null};
  return {...state,active:null,history:[result,...state.history.filter(x=>x.id!==result.id)]};
 }

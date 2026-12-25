@@ -1,0 +1,129 @@
+.fit .beta-actions,
+.fit .beta-date {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+.fit .beta-date input,
+.fit .split select.field {
+  max-width: 210px;
+}
+.fit [type="checkbox"] {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+}
+.fit .surface {
+  box-shadow: 0 4px 22px #123c2b04;
+}
+.fit .page-title {
+  letter-spacing: -0.045em;
+}
+.fit .btn,
+.fit .pill {
+  transition:
+    background-color 0.15s,
+    transform 0.15s;
+}
+.fit button:active:not(:disabled) {
+  transform: scale(0.98);
+}
+.fit[data-theme="dark"] {
+  color-scheme: dark;
+  --ink: #edf8f2;
+  --muted: #b0c9bf;
+  --bg: #091611;
+  --line: #30463c;
+  --mint: #203e31;
+  --green: #91e7bb;
+  --panel: #13261e;
+}
+body:has(.fit[data-theme="dark"]) {
+  background: #091611;
+}
+.fit[data-theme="dark"]
+  :is(
+    .surface,
+    .rail,
+    .field,
+    .searchbox,
+    .modal,
+    .catalog-list .exercise-row,
+    .pill:not(.on),
+    .sportgrid button,
+    .zones button,
+    .causes button,
+    .switch,
+    .sp-macro,
+    .sp-links button,
+    .bottom-nav,
+    .mobile-nav,
+    .plan-action,
+    .badgebox,
+    .coach-prompt,
+    .subhero,
+    .square,
+    .bigart,
+    .anatomy-sample
+  ) {
+  background: var(--panel);
+  color: var(--ink);
+  border-color: var(--line);
+}
+.fit[data-theme="dark"]
+  :is(
+    .brand,
+    .brand em,
+    .section-title,
+    .label,
+    .page-title,
+    .dateline,
+    .rail button,
+    .switch button
+  ) {
+  color: var(--ink);
+}
+.fit[data-theme="dark"]
+  :is(
+    .btn:not(.ghost):not(.soft),
+    .pill.on,
+    .switch button[aria-pressed="true"],
+    .zones button[aria-pressed="true"]
+  ) {
+  background: #adf18a;
+  color: #0e291c;
+}
+.fit[data-theme="dark"] :is(.btn.soft, .notebox, .pill.tint) {
+  background: var(--mint);
+  color: var(--ink);
+}
+.fit[data-theme="dark"] .field::placeholder {
+  color: #9bb3a8;
+}
+.fit input[type="file"] {
+  max-width: 100%;
+}
+.fit .inner {
+  padding-top: env(safe-area-inset-top);
+}
+@media (max-width: 480px) {
+  .fit .beta-actions > * {
+    flex: auto;
+  }
+  .fit .row .field {
+    min-width: 0;
+  }
+  .fit input,
+  .fit select,
+  .fit textarea {
+    font-size: 16px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fit * {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}

@@ -1,6 +1,6 @@
 import {CustomExercises,Trend} from './CustomExercises';
 import {useState,useMemo} from 'react';
-import {Search, X, SlidersHorizontal, Bookmark, Clock3, Dumbbell, LibraryBig, Check, RefreshCcw, View, ChevronRight, ListFilter, Info, Plus, Repeat2, HeartPulse, Clock4, Layers, Frown, CircleMinus, Flame, ArrowLeftRight, Shield, Play, CircleCheck, BookOpen, History} from 'lucide-react';
+import {Search, X, SlidersHorizontal, Bookmark, Clock3, LibraryBig, Check, ChevronRight, Repeat2, HeartPulse, Clock4, Layers, Frown, CircleMinus, Flame, Play} from 'lucide-react';
 import {Motion,Instructions,guided,guidedIDs} from './Motion';
 import {Anatomy,Art,Item,SportIcon,Book} from './Elements';
 import {get, search, sections, alternatives, sportNames, gearNames, zoneNames, plural, freshFilters, setText, format} from './model';
@@ -28,7 +28,7 @@ export function Library({state,update,browse,side,setSide,zone,setZone,favorites
 function Select({label,options,onChange,value,all='Все'}){
  return <label className="option"><span>{label}</span><select className="field" value={value||''} onChange={e=>onChange(e.target.value)}><option value="">{all}</option>{Object.entries(options).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></label>
 }
-export function Catalog({filters:f,setFilters,prefs,favorites,recents,toggle,onOpen,onBack,context}){
+export function Catalog({filters:f,setFilters,prefs,favorites,recents,toggle,onOpen,context}){
  const update=delta=>setFilters({...f,limit:24,...delta});
  const ids=useMemo(()=>search({...f,ids:f.mode==='fav'?favorites:f.mode==='recent'?recents:null}).filter(i=>!f.video||guided(i)).filter(i=>!f.own||get(i).sport!=='gym'||prefs.gear.includes(get(i).gear)),[f,prefs.gear,favorites,recents]);
  const rows=useMemo(()=>{const map=new Map();for(const id of ids){const key=f.mode==='all'&&!f.video?get(id).family:id;if(!map.has(key))map.set(key,[]);map.get(key).push(id)}return Array.from(map.values())},[ids,f.mode,f.video]);

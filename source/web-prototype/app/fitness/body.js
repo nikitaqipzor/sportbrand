@@ -209,7 +209,7 @@ export function bodyMap(side = 'front', selected = '') {
       line('M39 246L55 269M3 238L5 286L1 300','#101f1d',1.4) +
       line('M40 246L55 267M17 283L39 273M18 259L43 255','#647d74',.9,.76))
   );
-  const seat = !rear ? '' : zone('glutes', ({yes,muscle,shade,shine,fibers,seam,base}) => {
+  const seat = !rear ? '' : zone('glutes', ({yes,muscle,shade,shine,fibers,seam}) => {
     const d = 'M2 255Q21 241 47 239Q61 250 62 279C62 296 56 308 34 309C12 310 3 308 2 300Z';
     return (yes ? muscle(d) : path(d,grad('seat'),1,' stroke="#1b322c" stroke-width="1.1"')) +
       shade('M5 292C23 310 50 301 61 285Q58 309 33 308Q9 307 5 301Z') +

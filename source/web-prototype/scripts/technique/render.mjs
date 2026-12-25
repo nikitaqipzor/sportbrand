@@ -106,7 +106,7 @@ function front(t,id){
  const lift=id===35, press=id===32, pull=id===15;
  if(pull){rack(357,41);base(231,40,144);pulley([240,47])}
  if(press||lift){base(148,281,184);pad(210,125,60,95);box(236,222,9,62,3,metal)}
- const s=[214,151],h=[240,217];
+ const s=[214,151];
  pad(202,223,76,11);
  for(let sign of [1,-1]){
    emit('<g transform="translate(240,0) scale('+sign+',1) translate(-240,0)">');
