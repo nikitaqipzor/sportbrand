@@ -131,3 +131,48 @@
   .at-work .aw-result {grid-template-columns:18px minmax(0,1fr) 44px 44px;gap:2px;}
   .at-work .aw-result strong {font-size:.92rem;}
 }
+
+/* Detailed recording controls stay collapsed until requested. */
+.at-work .aw-more,
+.at-work .aw-history {border-top:1px solid var(--aw-line);color:var(--aw-low);font-size:.91rem}
+.at-work .aw-more summary,
+.at-work .aw-history summary {padding-block:12px;min-height:44px;font-weight:550;cursor:pointer;line-height:1.5}
+.at-work .aw-history svg {display:inline-block;margin-right:5px;vertical-align:middle}
+.at-work .aw-history button {display:flex;text-align:left}
+.at-work .aw-history strong {color:var(--aw-ink)}
+.at-work .aw-log .aw-more {border-color:#507065;margin-block:-6px}
+.at-work .aw-more p {font-size:.84rem;margin-block:10px}
+.at-work .aw-options {display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+.at-work .aw-options label {flex:1 1 108px;font-size:.88rem;color:var(--aw-ink)}
+.at-work .aw-options label:has(textarea) {flex-basis:100%}
+.at-work .aw-options input[type=checkbox] {accent-color:var(--aw-lime);vertical-align:middle;height:21px;width:21px}
+.at-work .aw-options :is(input:not([type=checkbox]),select,textarea) {
+  display:block;background:#102e26;color:var(--aw-ink);border:1px solid #5a7b6e;border-radius:12px;
+  width:100%;min-height:44px;padding:8px;font-size:1rem;margin-top:5px
+}
+.at-work .aw-options textarea {resize:vertical}
+.at-work .aw-target {display:grid;gap:6px;color:var(--aw-low);font-size:.85rem}
+.at-work .aw-target button {justify-content:space-between;text-align:left;padding:9px 12px;background:#102f27;color:var(--aw-lime);font-size:.93rem}
+.at-work .aw-steps {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.at-work .aw-steps button {background:#2a5646;color:#fff;font-size:.93rem;border-radius:10px}
+.at-work .aw-rate {display:block;color:var(--aw-low);font-weight:450;font-size:.85rem}
+.at-work .aw-list {margin-bottom:14px}
+.at-work .aw-list>div {display:flex;align-items:center;border-bottom:1px solid var(--aw-line)}
+.at-work .aw-list .aw-open {flex:1;text-align:left;font-size:.89rem;padding:10px 0;justify-content:flex-start}
+.at-work .aw-list .aw-icon {flex-shrink:0}
+.at-work .aw-list .aw-open:disabled {color:var(--aw-lime);opacity:1}
+.at-work .aw-rest .aw-row {gap:4px}
+.at-work .aw-rest .aw-row button {padding-inline:8px}
+.at-work .aw-log input {font-variant-numeric:tabular-nums}
+.at-work .aw-book p,.at-work .aw-more p {color:var(--aw-low)}
+.at-work .aw-rest .aw-row {flex-wrap:wrap}
+.fit .aw-summary .numbers {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,94px),1fr));gap:15px 5px}
+.fit .aw-summary .numbers b {font-size:1.32rem}
+.fit .aw-summary .aw-line {border-top:1px solid var(--line);padding-top:14px}
+.fit .aw-summary .aw-line p {margin-top:6px}
+.fit .aw-summary .aw-record {color:var(--green);font-weight:650}
+.fit .aw-summary .aw-note {white-space:pre-wrap;overflow-wrap:anywhere}
+@container active-workout (max-width: 360px) {
+  .at-work .aw-rest .aw-row button {font-size:.81rem;padding-inline:6px}
+  .at-work .aw-options label {flex-basis:90px}
+}

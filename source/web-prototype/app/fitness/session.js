@@ -42,11 +42,87 @@ export function resume(s, now = Date.now()) {
   const delta = Math.max(0, stamp(now) - s.pausedAt);
   s.pausedMs += delta;
   s.restUntil = s.restUntil > s.pausedAt ? s.restUntil + delta : 0;
+  if (s.lastAction?.restUntil > s.pausedAt) s.lastAction.restUntil += delta;
   s.pausedAt = null;
 }
 
 export function skipRest(s) {
   s.restUntil = 0;
+}
+
+export function changeRest(s, seconds, now = Date.now()) {
+  active(s);
+  requireValue(Number.isSafeInteger(seconds), 'Укажите секунды.');
+  const remaining = Math.max(0, s.restUntil - stamp(now)) + seconds * 1000;
+  s.restUntil = remaining > 0 ? stamp(now + remaining) : 0;
+}
+
+// Keep replaced exercise history attached to the right slot after reordering.
+export function moveExercise(s, from, to) {
+  active(s);
+  for (const i of [from,to]) requireValue(Number.isInteger(i) && s.items[i], 'Выберите упражнение.');
+  const order = s.items.map((_,i)=>i);
+  order.splice(to,0,...order.splice(from,1));
+  const remap = i => order.indexOf(i);
+  s.items = order.map(i=>s.items[i]);
+  s.index = remap(s.index);
+  for (const item of s.archive) item.index = remap(item.index);
+  if (s.undo) s.undo.index = remap(s.undo.index);
+  if (s.pair) s.pair = s.pair.map(remap);
+  s.lastAction = null;
+}
+
+export function selectExercise(s, index) {
+  active(s);
+  requireValue(Number.isInteger(index) && s.items[index], 'Выберите упражнение.');
+  s.index = index;
+  s.items[index].done = false;
+  delete s.items[index].skipped;
+  s.undo = null;
+  s.lastAction = null;
+  s.pair = null;
+  skipRest(s);
+}
+
+// Store only the affected exercise, never the session or a chain of undo states.
+export function recordAction(s, action) {
+  const index = s.index;
+  const before = structuredClone(active(s));
+  const restUntil = s.restUntil;
+  action(s);
+  delete s.items[index].form;
+  s.lastAction = { index, before, restUntil };
+}
+
+export function undoAction(s) {
+  if (!s.lastAction || s.pausedAt != null) return false;
+  const {index, before, restUntil} = s.lastAction;
+  s.index = index;
+  s.items[index] = before;
+  s.restUntil = restUntil;
+  s.lastAction = null;
+  return true;
+}
+
+export function pairExercises(s, partner) {
+  active(s);
+  requireValue(Number.isInteger(partner) && partner!==s.index && s.items[partner] && !s.items[partner].done,
+    'Для суперсета нужно второе незавершённое упражнение.');
+  s.pair=[s.index,partner];
+  s.lastAction=null;
+}
+
+export function logInterval(s, fields, restSec, now = Date.now()) {
+  const item=active(s);
+  const alternating=s.pair?.includes(s.index) && fields.kind!=='warmup';
+  const partner=alternating ? s.pair.find(i=>i!==s.index) : null;
+  if (alternating) requireValue(s.items[partner] && !s.items[partner].done, 'Проверьте состав суперсета.');
+  const noRest=fields.kind==='drop' || (alternating && s.index===s.pair[0]);
+  logSet(s,fields,noRest?0:restSec,now);
+  if (alternating) {
+    item.superset=s.items[partner].id;
+    s.index=partner;
+  }
 }
 
 function current(s) {
@@ -70,12 +146,23 @@ function amount(raw, min, label, integer = true) {
 
 // The caller submits only the fields applicable to this exercise. Reject mixed
 // input so that stale weight/reps never leak into a distance or time entry.
-function normalize(values) {
+export function normalize(values) {
   requireValue(values && typeof values === 'object', 'Заполните результат подхода.');
-  const keys = Object.keys(values).sort().join(',');
+  const keys = Object.keys(values).filter(k=>!['kind','rpe','rir','laps'].includes(k)).sort().join(',');
   requireValue(['reps', 'reps,weight', 'seconds', 'meters', 'meters,seconds'].includes(keys),
     'Проверьте поля подхода.');
   const set = {};
+  if (values.kind !== undefined) {
+    requireValue(['work','warmup','drop'].includes(values.kind), 'Выберите тип подхода.');
+    set.kind = values.kind;
+  }
+  for (const [key,min,max] of [['rpe',1,10],['rir',0,10],['laps',1,9999]]) {
+    if (values[key] === undefined) continue;
+    const message = 'Допустимый диапазон ' + min + '–' + max + '.';
+    const n = amount(values[key], min, message);
+    requireValue(n <= max, message);
+    set[key] = n;
+  }
   if (Object.hasOwn(values, 'weight')) {
     set.weight = amount(values.weight, 0, 'Укажите вес в кг, от нуля.', false);
   }
@@ -112,8 +199,9 @@ function setsAt(s, index) {
 export function editSet(s, setIndex, values) {
   const sets = setsAt(s, setIndex);
   const set = normalize(values);
-  const before = Object.keys(sets[setIndex]).sort().join();
-  requireValue(Object.keys(set).sort().join() === before, 'Исправьте все поля выбранного подхода.');
+  const fields = x => ['weight','reps','seconds','meters'].filter(k=>k in x).join();
+  const addingTime = fields(sets[setIndex])==='meters' && fields(set)==='seconds,meters';
+  requireValue(addingTime || fields(set)===fields(sets[setIndex]), 'Исправьте все поля выбранного подхода.');
   sets[setIndex] = set;
   return set;
 }
@@ -131,6 +219,8 @@ export function advance(s) {
   if (!item.sets.length) item.skipped = true;
   skipRest(s);
   s.undo = null;
+  s.lastAction = null;
+  s.pair = null;
   const next = s.items.findIndex((x, i) => i > s.index && !x.done);
   const index = next === -1 ? s.items.findIndex(x => !x.done) : next;
   if (index === -1) return true;
@@ -142,6 +232,8 @@ export function replaceExercise(s, newId) {
   const previous = active(s);
   const replacement = exercise(newId);
   requireValue(previous.id !== newId, 'Выберите другое упражнение.');
+  s.lastAction = null;
+  s.pair = null;
   s.undo = { index: s.index, previous };
   if (previous.sets.length) {
     s.archive.push({ ...previous, index: s.index, done: true, replaced: true });
@@ -167,6 +259,9 @@ export function finish(s, now = Date.now()) {
     const { id, done, sets, skipped, replaced } = item;
     items.push({
       id, sets: sets.map(set => ({ ...set })), done: done || sets.length > 0,
+      ...(item.note ? {note:item.note} : {}),
+      ...(item.sport ? {sport:item.sport} : {}),
+      ...(item.superset ? {superset:item.superset} : {}),
       ...(skipped ? { skipped: true } : {}), ...(replaced ? { replaced: true } : {})
     });
   }
@@ -177,7 +272,10 @@ export function finish(s, now = Date.now()) {
   return {
     id: s.id, startedAt: s.startedAt,
     finishedAt: Math.max(s.startedAt + s.pausedMs, s.pausedAt ?? 0, stamp(now)),
-    duration: elapsed(s, now), items
+    duration: elapsed(s, now), items,
+    ...(s.note ? {note:s.note} : {}),
+    ...(s.effort ? {effort:s.effort} : {}),
+    ...(s.targets ? {targets:structuredClone(s.targets)} : {})
   };
 }
 
