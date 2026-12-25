@@ -256,6 +256,16 @@ function tokens(s) {
     .split(' ').filter(t=>t&&!ignored.has(t))
     .map(t=>stems.find(([pattern])=>pattern.test(t))?.[1]||t);
 }
+
+function near(a,b){
+ if(a.length<5||Math.abs(a.length-b.length)>1)return false;
+ if(a.length>b.length)return near(b,a);
+ let i=0;
+ while(i<a.length&&a[i]===b[i])i++;
+ if(a.length!==b.length)return a.slice(i)===b.slice(i+1);
+ return a.slice(i+1)===b.slice(i+1)||
+  (a[i]===b[i+1]&&a[i+1]===b[i]&&a.slice(i+2)===b.slice(i+2));
+}
 function matches(words,token) {
   return words.has(token) || token.length>=2 && [...words].some(k=>k.startsWith(token));
 }
@@ -300,7 +310,16 @@ export function buildCatalog(rows) {
     const rest = new Set(tokens(norm(extra.join(' '))));
     return {x,exact,primary,rest};
   });
-  function search({q='',sport='',zone='',gear='',level='',section=0,ids=null}={}) {
+  const baseSize=index.length;
+  function installCustom(rows=[]){
+    for(const {x} of index.splice(baseSize))byId.delete(x.id);
+    for(const x of rows){
+      if(!Number.isSafeInteger(x.id)||x.id<10000||byId.has(x.id))continue;
+      byId.set(x.id,x);
+      index.push({x,exact:[norm(x.name)],primary:new Set(tokens(norm(x.name))),rest:new Set(tokens(norm(x.eq+' '+x.target)))});
+    }
+  }
+  function search({q='',sport='',zone='',gear='',level='',section=0,ids=null}={},fuzzy=false) {
     const query=norm(q), uid=/^\d+$/.test(query)?Number(query):0;
     const terms=tokens(query);
     const order=ids==null?null:new Map(Array.from(ids,(id,i)=>[Number(id),i]));
@@ -321,7 +340,7 @@ export function buildCatalog(rows) {
       let score=0, relevant=true;
       for (const term of terms) {
         if(matches(primary,term))score+=8;
-        else if(!matches(rest,term)){relevant=false;break}
+        else if(!matches(rest,term)){if(fuzzy&&[...primary,...exact.join(' ').split(' ')].some(word=>near(term,word)))score+=1;else{relevant=false;break}}
       }
       if(!relevant)continue;
       if (terms.length) {
@@ -340,6 +359,7 @@ export function buildCatalog(rows) {
       }
       found.push({id:x.id,score,order:order?.get(x.id)??x.id});
     }
+    if(!found.length&&!fuzzy&&!uid&&terms.some(k=>k.length>=5))return search({q,sport,zone,gear,level,section,ids},true);
     found.sort((a,b)=>b.score-a.score||a.order-b.order);
     return found.map(x=>x.id);
   }
@@ -366,5 +386,6 @@ export function buildCatalog(rows) {
     }
     return result;
   }
-  return {all,get,search,alternatives};
+  return {all,get,search,alternatives,installCustom};
 }
+
