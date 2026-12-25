@@ -22,7 +22,7 @@ await writeFile(
   "dist-web/sw.js",
   `
 const name="athletica-${randomUUID()}",files=${JSON.stringify(paths)}
-self.addEventListener('install',e=>e.waitUntil(caches.open(name).then(c=>c.addAll(files.filter(p=>!p.startsWith("/technique/")||p.endsWith("/row-pair.webp")).map(path=>new Request(path,{cache:'reload'}))))))
+self.addEventListener('install',e=>e.waitUntil(caches.open(name).then(c=>c.addAll(files.filter(p=>!p.startsWith("/technique/")||p.endsWith("/row-pair.webp")).map(path=>new Request(path,{cache:'reload'})))).then(()=>self.skipWaiting())))
 self.addEventListener('activate',e=>e.waitUntil((async()=>{
  for(const key of await caches.keys())if(key.startsWith('athletica-')&&key!==name)await caches.delete(key)
  await self.clients.claim()
@@ -46,3 +46,4 @@ self.addEventListener('fetch',e=>{
  }))
 })`,
 );
+
