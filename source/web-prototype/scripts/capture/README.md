@@ -42,3 +42,15 @@ Run from source/web-prototype with project dependencies and Playwright Chromium 
 ym.json, gitvid.json, videos.json, wger.json, end.json, long.json, late.json, final.json, w2.json, d2.json, d3.json, views.json, d4.json, again.json, alt.json, upper.json
 
 Run node scripts/motion-audit.mjs and node --test tests/athlete.test.mjs before publishing. Review source matches and contact points visually. A recording may be rejected even if its title matches.
+
+### Reviewed expansion
+
+The 20 additions use 19 DVIDS public domain videos and [Kettlebell Full Snatch](https://commons.wikimedia.org/wiki/File:Kettlebell_Full_Snatch.webm) by Taco fleur, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Derived data for this clip retains the same license. Landmark extraction, filtering, loop closure and phase alignment modify the original motion. For each eye-reviewed selection, see coverage.csv for credit, time interval and actual source URL. Detection coverage only measures landmark availability. The fitted output uses the rig's hand and ankle targets.
+
+For the next batch, prepare a local JSON manifest with file paths and unique IDs as above. Run the following commands from source/web-prototype. Use only the reviewed camera windows for the last command.
+
+    node scripts/capture/video.mjs .motion-work/candidates.json
+    node scripts/capture/compile.mjs --preview .motion-work/candidates.json
+    node scripts/capture/compile.mjs --append .motion-work/approved.json
+
+Preview writes .motion-work/preview.json. Inspect the original video at startMs through startMs + duration for the correct variant, subject, motion and equipment. Append preserves earlier clips and rejects existing IDs and duplicate source URLs. Running without a flag still rebuilds the library, so include all manifests in that case. The original manifest list above predates the expansion. For the complete source list use sources.json with the corresponding local file paths restored.

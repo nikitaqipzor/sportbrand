@@ -32,6 +32,107 @@ function basis(direction, normal) {
     new T.Matrix4().makeBasis(x, y, vec().crossVectors(x, y)),
   );
 }
+// Rest-space coordinates are interpolated before the material boundaries are
+// drawn. A binary per-vertex shorts mask turns into large teeth at the waist.
+function finishMaterial(shader) {
+  shader.fragmentShader = shader.fragmentShader.replace(
+    "#include <color_fragment>",
+    `
+    float height = vColor.r - 1.0;
+    float feather = max(0.001, fwidth(height) * 0.65);
+    float hem = smoothstep(-0.178 - feather, -0.178 + feather, height);
+    float belt = smoothstep(0.103 - feather, 0.103 + feather, height);
+    float cloth = hem * (1.0 - belt);
+    float piping = smoothstep(0.077 - feather, 0.077 + feather, height)
+      + 0.6 * (1.0 - smoothstep(-0.165 - feather, -0.165 + feather, height));
+    vec3 fabric = mix(vec3(0.012,0.022,0.046), vec3(0.041,0.062,0.106), piping);
+    vec3 surface = mix(vec3(0.638,0.696,0.768), fabric, cloth);
+    float muscle = smoothstep(0.14, 0.72, vColor.g);
+    diffuseColor.rgb *= mix(surface, vec3(1.0,0.084,0.017), muscle) * vColor.b;
+    `,
+  );
+}
+// Enhance the relief of the bind surface without shifting any landmarks.
+// Only the normal component of the neighbour average measures local cavities.
+function finishNormals(geometry) {
+  const { position, normal, color } = geometry.attributes;
+  const index = geometry.index.array;
+  const sum = new Float32Array(position.count);
+  const count = new Uint16Array(position.count);
+  const edge = vec();
+  for (let i = 0; i < index.length; i += 3) {
+    for (let k = 0; k < 3; k++) {
+      const a = index[i + k],
+        b = index[i + ((k + 1) % 3)];
+      edge.set(
+        position.getX(b) - position.getX(a),
+        position.getY(b) - position.getY(a),
+        position.getZ(b) - position.getZ(a),
+      ).normalize();
+      sum[a] += normal.getX(a) * edge.x + normal.getY(a) * edge.y + normal.getZ(a) * edge.z;
+      count[a]++;
+    }
+  }
+  const n = vec();
+  for (let i = 0; i < position.count; i++) {
+    const cavity = Math.max(0, sum[i] / Math.max(count[i], 1));
+    color.setZ(i, 1 - Math.min(0.42, 1.65 * cavity));
+    const x = position.getX(i),
+      y = position.getY(i),
+      z = position.getZ(i);
+    if (Math.abs(x) > 0.18 || y < 0.1 || y > 0.56 || z < 0.045) continue;
+    n.fromBufferAttribute(normal, i);
+    const strength = T.MathUtils.smoothstep(n.z, 0.25, 0.85);
+    function ridge(cx, cy, width, height, depth) {
+      const dx = (Math.abs(x) - cx) / width, dy = (y - cy) / height;
+      const slope = 2 * depth * strength * Math.exp(-dx * dx - dy * dy);
+      n.x += Math.sign(x) * slope * dx / width;
+      n.y += slope * dy / height;
+    }
+    ridge(0.082, 0.428, 0.076, 0.056, 0.014);
+    ridge(0.077, 0.365, 0.07, 0.021, -0.003);
+    for (const h of [0.165, 0.225, 0.279, 0.323])
+      ridge(0.039, h, 0.033, 0.024, 0.006);
+    n.normalize().toArray(normal.array, i * 3);
+  }
+}
+// Each hand is independent. A rod must stay at the palm during the cycle,
+// not merely intersect it once as a cable or rail could.
+export function handleGrips(frames) {
+  const grips = {};
+  for (const s of [1, -1]) {
+    let best = Infinity;
+    frames[0].props?.forEach((rod, i) => {
+      if (rod.type !== "rod" || rod.r < 0.012 || rod.r > 0.032) return;
+      let score = 0;
+      for (const frame of frames) {
+        const part = frame.props?.[i];
+        if (part?.type !== "rod") return;
+        const q = s < 0 && frame.other ? frame.other : frame;
+        const hand = world(q.hand, s);
+        const a = vec(...part.a), axis = vec(...part.b).sub(a);
+        const length = axis.length();
+        if (length < 0.09) return;
+        axis.normalize();
+        const along = hand.clone().sub(a).dot(axis);
+        const gap = hand.distanceTo(a.addScaledVector(axis, T.MathUtils.clamp(along, 0, length)));
+        if (gap > 0.015) return;
+        // Prefer a centred grip to a structural bar at the same intersection.
+        score += gap + 0.01 * Math.abs(along / length - 0.5);
+      }
+      if (score < best) {
+        best = score;
+        const d = vec(...rod.b).sub(vec(...rod.a));
+        const sign = Math.abs(d.x) >= Math.max(Math.abs(d.y), Math.abs(d.z))
+          ? Math.sign(d.x) * s
+          : Math.abs(d.y) > Math.abs(d.z) ? Math.sign(d.y) : Math.sign(d.z);
+        grips[s] = { i, sign };
+      }
+    });
+  }
+  return grips;
+}
+const holding = (grips, s, id) => grips === true ? (id !== 349 || s > 0) : !!grips?.[s];
 function surface(data, focus, closed, id) {
   const {
     positions,
@@ -39,15 +140,10 @@ function surface(data, focus, closed, id) {
     skinIndices,
     skinWeights,
     bones,
-    shorts,
     gripDelta,
   } = data;
   const vertices = Float32Array.from(positions);
   const colors = new Float32Array(vertices.length);
-  const silver = new T.Color(0xd1d8e1),
-    fabric = new T.Color(0x1c273a),
-    hot = new T.Color(0xff5224);
-  const rgb = new T.Color();
   const smooth = T.MathUtils.smoothstep;
   for (let i = 0; i < vertices.length / 3; i++) {
     const j = i * 3,
@@ -110,13 +206,10 @@ function surface(data, focus, closed, id) {
       if ((name === "pelvis" || name === "thigh") && focus === "glute")
         w += mass * (1 - anterior) * smooth(y, -0.2, -0.053);
     }
-    const cloth = shorts?.[i] ?? (y < 0.12 && y > -0.14 && x < 0.255 ? 1 : 0);
-    rgb
-      .copy(silver)
-      .lerp(fabric, cloth)
-      .lerp(hot, smooth(w, 0.09, 0.8))
-      .toArray(colors, j);
-    if (gripDelta && closed && (id !== 349 || vertices[j] > 0))
+    // Pack garment height, muscle involvement and cavity shading in vColor.
+    colors[j] = x > 0.3 ? 1.5 : 1 + y;
+    colors[j + 1] = w;
+    if (gripDelta && holding(closed, Math.sign(vertices[j]), id))
       for (let c = 0; c < 3; c++) vertices[j + c] += gripDelta[j + c];
   }
   const geometry = new T.BufferGeometry();
@@ -132,6 +225,7 @@ function surface(data, focus, closed, id) {
   );
   geometry.setIndex(indices);
   geometry.computeVertexNormals();
+  finishNormals(geometry);
   return geometry;
 }
 // One continuous surface, driven by the same joint targets as the angle overlay.
@@ -146,6 +240,7 @@ export function createAthlete(data, focus, closed = false, id) {
     }),
   );
   mesh.frustumCulled = false;
+  mesh.material.onBeforeCompile = finishMaterial;
   // The toes also have independent deformation channels for foot drills.
   const footDrill = [681, 682, 683].includes(id);
   const pos = mesh.geometry.attributes.position;
@@ -263,7 +358,8 @@ export function createAthlete(data, focus, closed = false, id) {
       const bicep = vec().crossVectors(bend, upper.dir),
         palm = vec().crossVectors(bend, fore.dir);
       const wrist = hand.clone().lerp(elbow, 0.215);
-      const planted = !p.bar && !p.db && elbow.y > hand.y + 0.1;
+      const held = holding(closed, s, id);
+      const planted = !held && !p.bar && !p.db && elbow.y > hand.y + 0.1;
       const support = planted
         ? 1 - T.MathUtils.smoothstep(hand.y, 0.054, 0.165)
         : 0;
@@ -274,14 +370,17 @@ export function createAthlete(data, focus, closed = false, id) {
         new T.Euler(q.wrist || 0, s * (q.turn || 0), 0),
       );
       const handGuide = normal("fore").applyQuaternion(handRot);
-      const held = closed && (id !== 349 || s === 1);
       if (held) {
         // Match the knuckle axis to the handle, independently of elbow flexion.
+        const grip = closed[s], rod = grip && p.props?.[grip.i];
+        const along = rod?.type === "rod"
+          ? vec(...rod.b).sub(vec(...rod.a)).multiplyScalar(grip.sign).normalize()
+          : vec(s, 0, 0).applyQuaternion(handRot);
         segment(
           "hand" + suffix,
           wrist,
           hand,
-          vec(s, 0, 0).applyQuaternion(handRot),
+          along,
           vec(0.38 * s, -0.45, -0.81),
         );
       } else {
@@ -298,7 +397,7 @@ export function createAthlete(data, focus, closed = false, id) {
           wrist,
           end,
           handGuide.lerp(vec(0, -1, 0), support),
-          support > 0.5 ? vec(-s * 0.86, -0.48, -0.13) : palm,
+          palm.normalize().lerp(vec(-s * 0.86, -0.48, -0.13), support),
         );
       }
       segment("thigh" + suffix, hip, knee, normal("thigh"));

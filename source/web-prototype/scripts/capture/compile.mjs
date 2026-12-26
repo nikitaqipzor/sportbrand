@@ -10,8 +10,12 @@ const root = ".motion-work/",
   seen = new Set();
 const dist = (a, b) =>
   Math.sqrt(a.reduce((s, x, j) => s + (x - b[j]) ** 2, 0) / a.length);
+// Preview an isolated batch before accepting its reviewed camera windows.
+const mode = process.argv[2];
+const preview = mode === "--preview";
+const append = mode === "--append";
 const manifests = process.argv
-  .slice(2)
+  .slice(preview || append ? 3 : 2)
   .flatMap((f) =>
     JSON.parse(fs.readFileSync(f, "utf8").replace(/^\uFEFF/, "")),
   );
@@ -73,7 +77,7 @@ for (const smoothInput of [true, false])
     const knees = [
       56, 60, 63, 64, 66, 69, 327, 329, 332, 418, 421, 422, 426, 428, 432, 433,
       451, 452, 456, 457, 489, 490, 491, 492, 588, 165, 170, 70, 68, 493,
-      637, 636, 458, 586,
+      637, 636, 458, 586, 538, 593, 460, 508, 590,
     ].includes(id);
     const elbows = [
       1, 3, 15, 19, 30, 44, 46, 49, 50, 52, 53, 396, 402, 404, 411, 412, 415,
@@ -91,7 +95,7 @@ for (const smoothInput of [true, false])
         ),
     );
     const hold = [
-      198, 199, 213, 474, 495, 553, 554, 557, 558, 560, 564, 565, 566,
+      198, 199, 213, 455, 474, 495, 546, 548, 549, 555, 556, 567, 568, 569, 553, 554, 557, 558, 560, 564, 565, 566,
     ].includes(id);
     let candidates = [];
     for (let i = 0; i < points.length; i++) {
@@ -268,6 +272,30 @@ console.log(
   "rejected",
   [...seen].filter((id) => !best[id]),
 );
+if (preview) {
+  fs.writeFileSync(root + "preview.json", JSON.stringify(best));
+  process.exit(0);
+}
+if (append) {
+  const existing = JSON.parse(fs.readFileSync("app/fitness/capture/video.json"));
+  for (const item of manifests) {
+    if (!best[item.id] || existing[item.id] || optical[item.id])
+      throw Error("Rejected or previously recorded ID " + item.id);
+  }
+  Object.assign(best, existing);
+  manifests.unshift(...JSON.parse(fs.readFileSync("scripts/capture/sources.json")));
+  for (const line of fs.readFileSync("scripts/capture/coverage.csv", "utf8").split(/\r?\n/)) {
+    const rejected = /^"(\d+)";.*?;"Отклонено";/.exec(line);
+    if (rejected) seen.add(Number(rejected[1]));
+  }
+}
+const sources = new Set();
+for (const [id, clip] of Object.entries(best)) {
+  if (!db.some(([key]) => key === Number(id)) || !clip.url?.startsWith("https://") ||
+      !clip.author || !clip.license || sources.has(clip.url) || clip.coverage < 76)
+    throw Error("Invalid or reused source for " + id);
+  sources.add(clip.url);
+}
 fs.writeFileSync("app/fitness/capture/video.json", JSON.stringify(best));
 fs.writeFileSync("app/fitness/capture/videoIds.json", JSON.stringify(Object.keys(best).map(Number))+"\n");
 fs.writeFileSync(

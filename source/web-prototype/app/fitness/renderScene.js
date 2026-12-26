@@ -1,4 +1,4 @@
-import { createAthlete, loadAthlete } from "./athlete.js";
+import { createAthlete, loadAthlete, handleGrips } from "./athlete.js";
 export { loadAthlete };
 import * as T from "three";
 import { pose, angle } from "./poses.mjs";
@@ -63,6 +63,18 @@ export function orient(part, a, b, guide, front, delta) {
     );
   }
   part.quaternion.normalize();
+}
+// At extension a small lateral displacement of the knee can dominate its
+// bending plane. Keep the kneecap aligned with the foot until the bend is
+// large enough to supply a useful direction. Neither endpoint is displaced.
+export function kneeGuide(axis, guide, forward, flexCos) {
+  const weight = T.MathUtils.smoothstep(flexCos, 0.77, 0.976);
+  if (!weight) return guide;
+  const toe = forward.clone().addScaledVector(axis, -axis.dot(forward));
+  if (toe.lengthSq() < 1e-4) return guide;
+  const direction = guide.clone().normalize().lerp(toe.normalize(), weight);
+  if (direction.lengthSq() < 1e-5) return toe;
+  return direction.normalize();
 }
 export function mount(
   canvas,
@@ -553,7 +565,9 @@ export function mount(
     ? createAthlete(
         data,
         start.focus,
-        !!(start.bar || start.db || [349, 503, 504, 505].includes(id)),
+        start.bar || start.db || (id >= 618 && id <= 627) || [349, 503, 504, 505].includes(id)
+          ? true
+          : handleGrips([start, samplePose(0.25), samplePose(0.5), samplePose(0.75)]),
         id,
       )
     : null;
@@ -719,14 +733,21 @@ export function mount(
         .sub(V(...hip))
         .normalize();
       const quad = legDir.addScaledVector(thighAxis, -legDir.dot(thighAxis));
-      orient(thigh, hip, knee, quad, front, dt);
       const tibia = V(...ankle)
         .sub(V(...knee))
         .normalize();
       const shinFront = thighAxis
         .clone()
         .addScaledVector(tibia, -thighAxis.dot(tibia));
-      orient(shin, knee, ankle, shinFront, front, dt);
+      foot.rotation.set(
+        q.foot ?? (p.heel || 0) * 5.66,
+        q.footYaw || 0,
+        q.footRoll || 0,
+      );
+      const toeAxis = V(0, 0, 1).applyQuaternion(foot.quaternion);
+      const flexCos = thighAxis.dot(tibia);
+      orient(thigh, hip, knee, kneeGuide(thighAxis, quad, toeAxis, flexCos), front, dt);
+      orient(shin, knee, ankle, kneeGuide(tibia, shinFront, toeAxis, flexCos), front, dt);
       orient(upper, shoulder, elbow, biceps, front, dt);
       const foreDir = V(...hand)
         .sub(V(...elbow))
@@ -750,8 +771,14 @@ export function mount(
         grip.position.y -= 0.017 * (1 - Math.min(1, (hand[1] - 0.048) * 5));
       grip.rotation.set(q.wrist || 0, q.turn || 0, 0);
       foot.position.fromArray(ankle);
-      sole.position.set(s * ankle[0], 0.005, ankle[2] + 0.06);
-      sole.material.opacity = Math.max(0, 0.78 - 2.1 * ankle[1]);
+      sole.position.set(
+        s * (ankle[0] + toeAxis.x * 0.06),
+        0.005,
+        ankle[2] + toeAxis.z * 0.06,
+      );
+      sole.rotation.z = s * (q.footYaw || 0);
+      const lowPoint = ankle[1] + Math.min(-0.04 * toeAxis.y, 0.19 * toeAxis.y);
+      sole.material.opacity = 0.64 * (1 - T.MathUtils.smoothstep(lowPoint, 0.065, 0.25));
       arch.position.y = (q.arch ?? p.arch ?? 0) * 0.019;
       toes.forEach(
         (toe, i) =>
@@ -760,11 +787,6 @@ export function mount(
             : (q.bigToe ?? p.bigToe ?? 0)),
       );
 
-      foot.rotation.set(
-        q.foot ?? (p.heel || 0) * 5.66,
-        q.footYaw || 0,
-        q.footRoll || 0,
-      );
     }
     for (let i = 0; i < props.length; i++) {
       const o = props[i],

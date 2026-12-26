@@ -111,10 +111,10 @@ export function core(id, t, k) {
     y = child ? 0.272 : 0.49;
     z = child ? -0.28 : id === 520 ? -0.2 * u : 0;
     if (is(261, 529)) {
+      // Keep both knees planted through the spinal flexion cycle.
       const curve = id === 261 ? s : 2 * u - 1;
       pitch += 0.15 * curve;
       neck = 0.42 * curve;
-      y -= 0.035 * curve;
     }
     if (is(262, 263, 528)) yaw = id === 528 ? 0.74 * (2 * u - 1) : 0.85 * s;
   } else if (k === "plank" || k === "climber") {
@@ -142,7 +142,15 @@ export function core(id, t, k) {
     }
   } else if (k === "rollout") {
     y = id === 206 ? 0.84 - 0.49 * u : 0.49 - 0.2 * u;
-    pitch = 0.66 + 0.8 * u;
+    if (id === 206) {
+      // Rotate around the planted toes instead of sliding the feet.
+      z = sqrt(0.875 ** 2 - (y - 0.211) ** 2) - 0.61;
+      pitch = 1.9 - 0.44 * u;
+    } else {
+      // Keep the knees fixed while the hips travel forward.
+      z = sqrt(0.447 ** 2 - (y - 0.053) ** 2) - 0.094;
+      pitch = id === 205 ? 1.13 + 0.33 * u : 0.66 + 0.8 * u;
+    }
   } else if (k === "sideplank") {
     roll = -H + 0.19;
     y = 0.46;
@@ -184,7 +192,6 @@ export function core(id, t, k) {
   if (id === 203) pitch -= 0.036;
   if (id === 475) roll = -H + 0.237;
   if (id === 383) {
-    y += 0.064;
     pitch -= 0.16;
   }
   if (is(217, 218)) {
@@ -315,6 +322,7 @@ export function core(id, t, k) {
       elbow,
       hand,
       foot = 0,
+      footRoll = 0,
       turn = 0,
       wrist = 0;
     function leg(a, b, x = 0) {
@@ -477,7 +485,6 @@ export function core(id, t, k) {
       ];
       if (hip[1] > 0.5) knee = link(hip, [0, -1, 0.1], 0.447);
       ankle = link(knee, [0, 0.087, -1], 0.435);
-      foot = 1.32;
       grip([0.22, 0.049, 0.542], [0.15, 0.22, -1]);
       if (child)
         grip(
@@ -513,6 +520,15 @@ export function core(id, t, k) {
       if (id === 528 && sign > 0)
         grip([0.64 * (2 * u - 1), 0.08 + 0.66 * u, 0.538]);
       if (id === 520 && sign > 0) stance([0.799, 0.095, 0]);
+      else {
+        // Rest the instep on the mat, progressively flex the ankle as
+        // the leg clears it. Preserve shin length through the knee tuck.
+        if (ankle[1] < 0.091) {
+          const rise = 0.091 - knee[1];
+          ankle = add(knee, [0, rise, -sqrt(0.435 ** 2 - rise ** 2)]);
+        }
+        foot = 2.38 - Math.min(1, (ankle[1] - 0.091) / 0.26) * 1.06;
+      }
     } else if (k === "plank" || k === "climber" || k === "rollout") {
       const tuck =
         k === "climber"
@@ -528,27 +544,42 @@ export function core(id, t, k) {
                   ? 0.86 * v
                   : v
           : 0;
-      const legY = onFeet ? 0.545 : trx ? 0.31 : 0.167;
+      // The anatomical mesh extends 210 mm below the ankle at 1.1 rad.
+      // Raise the swinging foot, never the loaded one, during a knee drive.
+      const toeHeight = 0.211;
+      const legY = onFeet ? 0.545 : trx ? 0.31 :
+        toeHeight + 0.045 * Math.max(0, 2 * tuck - 1) ** 2;
       stance(
         [
           0.141,
           legY,
-          -sqrt(Math.max(0.02, 0.875 ** 2 - (y - legY) ** 2)) + 0.62 * tuck,
+          id === 206 ? -0.61 :
+            -sqrt(Math.max(0.02, 0.875 ** 2 - (y - legY) ** 2)) + 0.62 * tuck,
         ],
         [id === 232 ? 0.05 - 0.94 * tuck : 0.05, -1, 1.35],
       );
       foot = 1.1;
-      if (bear) stance([0.145, 0.08, -0.429 + 0.15 * alt], [0.05, -1, 0.34]);
-      else if (k === "rollout" && id !== 206) {
-        knee = link(hip, [0, -1.0, -Math.tan(0.195 + 0.82 * u)], 0.447);
-        ankle = link(knee, [0, 0.1, -1], 0.435);
+      if (bear) {
+        const stride = id === 211 ? 0 : id === 477 ? 0.18 : 0.15;
+        const swing = id === 211 ? 0 : sign * cos(phase);
+        const lift = (x) => 0.062 * Math.max(0, x) ** 2;
+        stance(
+          [id === 477 ? 0.122 : 0.145, toeHeight + lift(swing),
+            (id === 477 ? -0.404 : -0.429) + stride * alt],
+          [0.05, -1, id === 477 ? 0.56 : 0.34],
+        );
+        // Opposite hand and foot advance as a pair.
+        grip([0.22, 0.05 + lift(-swing), 0.51 - stride * alt], [0.28, 0.1, -1]);
+      } else if (k === "rollout" && id !== 206) {
+        knee = [hip[0], 0.053, -0.094];
+        ankle = link(knee, [0, 0.087, -1], 0.435);
+        foot = 2.38;
       }
-      if (id === 201 && sign > 0) leg(-1.17 - 0.82 * u, -1.17 - 0.82 * u);
-      if (id === 477) {
-        stance([0.122, 0.1, -0.404 + 0.18 * alt], [0.06, -1, 0.56]);
-        grip([0.223, 0.06, 0.51 - 0.18 * alt]);
+      if (id === 201 && sign > 0) {
+        const start = -Math.acos((hip[1] - toeHeight) / (0.447 + 0.435));
+        const lift = start + (-1.99 - start) * u;
+        leg(lift, lift);
       }
-      if (id === 211) stance([0.148, 0.099, -0.39], [0.08, -1, 0.34]);
       if (low) {
         elbow = link(
           shoulder,
@@ -564,22 +595,36 @@ export function core(id, t, k) {
           0.315,
         );
         hand = link(elbow, [0, 0, 1], 0.35);
-      } else
+      } else if (k === "rollout") {
+        // Solve forward reach from the axle (or ball surface), keeping the
+        // arm length consistent as the shoulder travels towards the floor.
+        const wheel = is(205, 206);
+        const x = wheel ? 0.213 : 0.156;
+        const height = wheel ? 0.103 : 0.47;
+        const length = wheel ? 0.66 : 0.55 + 0.108 * u;
+        const forward = sqrt(
+          length ** 2 - (shoulder[1] - height) ** 2 - (shoulder[0] - x) ** 2,
+        );
+        grip(
+          [x, height, shoulder[2] + forward],
+          wheel ? [0.28, 0.1, -1] : [0.74, 0.72, -0.39],
+        );
+      } else if (!bear)
         grip(
           [
             0.213,
             is(374, 375, 612) ? 0.245 : 0.044,
-            k === "rollout" ? 0.65 + 0.5 * u : 0.506 + (bear ? 0.15 * alt : 0),
+            0.506,
           ],
           [0.28, 0.1, -1],
         );
       if (sign > 0 && id === 200)
         grip([0.21 - 0.39 * u, 0.05 + 0.53 * u, 0.51]);
       if (sign > 0 && id === 202) grip([0.22, 0.05 + 0.63 * u, 0.5 + 0.67 * u]);
-      if (id === 477) grip([0.223, 0.06, 0.51 - 0.18 * alt]);
       if (id === 345) grip([0.222, 0.11 + 0.39 * v, 0.49 - 0.19 * v]);
     } else if (k === "sideplank") {
-      const lean = sign < 0 && id === 215 ? 0.43 * u - 0.39 : -0.39;
+      const lean = sign < 0 && id === 215 ? 0.43 * u - 0.39
+        : sign > 0 && is(213, 215, 216, 475) ? -0.35 : -0.39;
       knee = link(hip, [-sign, lean, 0], 0.447);
       ankle = link(knee, id === 214 ? [0, 0.04, -1] : [-sign, lean, 0], 0.435);
       if (is(217, 218)) {
@@ -590,7 +635,10 @@ export function core(id, t, k) {
           0.435,
         );
       }
-      foot = 0.16;
+      // Roll with the torso so the outside edge, not the toe, bears weight.
+      if (is(213, 215, 216, 475))
+        footRoll = sign * roll;
+      else foot = 0.16;
       if (sign > 0) {
         elbow = link(shoulder, [0.26, -1, 0], 0.315);
         hand = link(elbow, [0, 0.01, 1], 0.35);
@@ -705,8 +753,6 @@ export function core(id, t, k) {
     if (is(581, 582) && sign > 0) arm(id === 581 ? 1.3 : 0.66, 1.57, 1.5);
     if (id === 152)
       grip(local(0.056, 0.413, 0.149 + 0.451 * hold(t, 0.43, 0.48)));
-    if (id === 207 || id === 383)
-      grip([0.156, 0.426, 0.59 + 0.49 * u], [0.1, -0.7, -0.32]);
     if (id === 225) grip(local(0.103, 0.329, 0.37));
     if (is(612, 614)) grip([0.187, 0.216, 0.48], [0.28, 0.1, -1]);
     if (id === 348 && sign < 0) arm(PI - 0.024);
@@ -716,7 +762,7 @@ export function core(id, t, k) {
       arm(0.86, H);
       wrist = 0.62 * alt;
     }
-    return { hip, knee, ankle, shoulder, elbow, hand, foot, turn, wrist };
+    return { hip, knee, ankle, shoulder, elbow, hand, foot, footRoll, turn, wrist };
   }
   const main = side(1),
     other = side(-1),
