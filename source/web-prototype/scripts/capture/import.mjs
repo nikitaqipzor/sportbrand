@@ -141,3 +141,5 @@ fs.writeFileSync(
   ),
   JSON.stringify(tracks) + "\n",
 );
+
+fs.writeFileSync(new URL("../../app/fitness/capture/opticalIds.json",import.meta.url), JSON.stringify(Object.keys(tracks).map(Number))+"\n");

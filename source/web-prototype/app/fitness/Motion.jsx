@@ -1,11 +1,32 @@
-import Studio from "./Studio";
-import { hasScene } from "./poses.mjs";
-import { useState, useRef, useEffect } from "react";
+import { hasScene } from "./sceneIndex.mjs";
+import {
+  useState,
+  useRef,
+  useEffect,
+  lazy,
+  Suspense,
+  useSyncExternalStore,
+} from "react";
 import { Play, Pause, RotateCcw, ExternalLink } from "lucide-react";
 import guides from "../../scripts/technique/guides.json";
 
 import { get, all } from "./model";
 import { patterns } from "../../scripts/technique/patterns.mjs";
+// Keep the diary usable even if the optional player chunk cannot load.
+const Studio = lazy(() =>
+  import("./Studio").catch(() => ({
+    default: function OfflinePlayer({ children }) {
+      return (
+        <>
+          <small>
+            Не удалось загрузить 3D. Откройте схему или обновите страницу.
+          </small>
+          {children}
+        </>
+      );
+    },
+  })),
+);
 export const guidedIDs = all.map((x) => x.id);
 export const detailed = (id) => Object.hasOwn(guides, id);
 export const guided = (id) => detailed(id) || Object.hasOwn(patterns, id);
@@ -30,14 +51,27 @@ function clipLabels(id) {
 }
 const phases = ["Старт", "Движение", "Возврат"];
 
+// Static markup and the first hydration pass include the usable film.
+const subscribe = () => () => {};
+const browser = () => true;
+const server = () => false;
 export function Motion({ id, name }) {
+  const interactive = useSyncExternalStore(subscribe, browser, server);
   const film = <Film id={id} name={name} />;
   return (
     <>
-      {hasScene(id) ? (
-        <Studio key={id} id={id} name={name}>
-          {film}
-        </Studio>
+      {interactive && hasScene(id) ? (
+        <Suspense
+          fallback={
+            <div className="model3d loading" role="status">
+              Загрузка 3D…
+            </div>
+          }
+        >
+          <Studio key={id} id={id} name={name}>
+            {film}
+          </Studio>
+        </Suspense>
       ) : (
         film
       )}

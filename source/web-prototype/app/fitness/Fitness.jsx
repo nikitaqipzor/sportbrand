@@ -112,6 +112,21 @@ export default function Fitness() {
     unreadable = useRef(false);
   useEffect(() => {
     let cancelled = false;
+    function openHash() {
+      const hash=window.location.hash;
+      const demoId={"#row":19,"#bench":439,"#squat":426}[hash] || Number(/^#3d-(\d+)$/.exec(hash)?.[1]);
+      if (demoId>=1&&demoId<=918) {
+        setItem(demoId);
+        reset("exercise");
+      } else if (["#videos", "#3d", "#mocap", "#videopose"].includes(hash)) {
+        setFilters({ ...freshFilters(), video: hash==="#videos", model: hash==="#3d", recorded: hash==="#videopose" ? "video" : hash==="#mocap" });
+        reset("catalog");
+      } else return false;
+      journalDate("");
+      route.current = [{ page: "library", scroll: 0 }];
+      window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search);
+      return true;
+    }
     const init = setTimeout(async () => {
       const d = stamp();
       setToday(d);
@@ -133,27 +148,9 @@ export default function Fitness() {
         catalog.installCustom(s.custom);
         if (snapshot && !recover) stored.current = s;
         set(s);
-        const hash=window.location.hash;
-        const demoId={"#row":19,"#bench":439,"#squat":426}[hash] || Number(/^#3d-(\d+)$/.exec(hash)?.[1]);
-        if (demoId>=1&&demoId<=918) {
-          setItem(demoId);
-          setPage("exercise");
-          route.current = [{ page: "library", scroll: 0 }];
-          window.history.replaceState(
-            window.history.state,
-            "",
-            window.location.pathname + window.location.search,
-          );
-        } else if (hash === "#videos" || hash === "#3d" || hash === "#mocap" || hash === "#videopose") {
-          setFilters({ ...freshFilters(), video: hash==="#videos", model: hash==="#3d", recorded: hash==="#videopose" ? "video" : hash==="#mocap" });
-          setPage("catalog");
-          route.current = [{ page: "library", scroll: 0 }];
-          window.history.replaceState(
-            window.history.state,
-            "",
-            window.location.pathname + window.location.search,
-          );
-        } else if (s.active) setPage("workout");
+        window.addEventListener("hashchange", openHash);
+        if (openHash()) return;
+        if (s.active) setPage("workout");
         else if (s.prefs.onboarded === false) setPage("program");
       } catch {
         if (!cancelled) {
@@ -167,6 +164,7 @@ export default function Fitness() {
     const t = setInterval(() => setToday(stamp()), 30000);
     return () => {
       cancelled = true;
+      window.removeEventListener("hashchange", openHash);
       clearTimeout(init);
       clearInterval(t);
       clearTimeout(toastTimer.current);
@@ -650,7 +648,7 @@ export default function Fitness() {
             />
           )}
           {page === "exercise" && (
-            <Exercise
+            <Exercise key={item}
               {...{
                 id: item,
                 prefs,

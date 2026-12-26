@@ -86,3 +86,32 @@
 .modelwide .modelbar{width:min(100%,720px);margin:auto}
 body:has(.modelwide){overflow:hidden}
 @media(max-width:420px){.model3d button{font-size:11px;padding:6px}.model3d strong{max-width:38%}}
+
+.modelcompare {display:flex;justify-content:center;gap:6px;flex-wrap:wrap}
+.modelcompare button {margin:5px 0!important}
+.model3d button:focus-visible,.model3d input:focus-visible{outline:3px solid #ffab80;outline-offset:1px}
+.model3d .modelhint{line-height:1.4;text-wrap:pretty}
+.model3d .modelbar button{min-height:38px}
+@media(orientation:landscape) and (max-height:520px) and (min-width:540px){
+ .model3d.modelwide{display:grid;grid-template-columns:minmax(0,1fr) clamp(218px,34vw,310px);grid-template-rows:auto 1fr auto auto;align-items:center;column-gap:8px;padding:env(safe-area-inset-top) max(8px,env(safe-area-inset-right)) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+ .modelwide .modelstage{grid-column:1;grid-row:1/4;height:100%;min-height:0}
+ .modelwide>div:first-child{grid-column:2;grid-row:1;flex-wrap:wrap;gap:5px;padding:6px 0!important;justify-content:center!important}
+ .modelwide .modelstage+.modelbar{grid-column:1;grid-row:4;padding:4px 10px 9px}
+ .modelwide .modelbar+.modelbar{grid-column:2;grid-row:2;margin:auto;padding:0}
+ .modelwide .modelinfo{grid-column:2;grid-row:3/5;padding:5px 0!important}
+ .modelwide .modelhint{display:none}
+ .modelwide .modelcompare{gap:4px;margin-top:5px}
+ .modelwide .modelcompare button{margin:0!important}
+}
+/* Keep the four views together on narrow cards, with zoom and reset below. */
+.model3d {container-type:inline-size}
+@container (max-width:410px){
+ .modelviews{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:5px}
+ .modelviews button{grid-column:span 3;padding-inline:1px}
+ .modelviews button:nth-last-child(-n+3){grid-column:span 4}
+ .modelviews.footviews button:first-child{grid-column:1/-1}
+}
+@container (max-width:290px){
+ .modelviews button{font-size:11px}
+ .modelviews{padding-inline:4px;gap:3px}
+}

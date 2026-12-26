@@ -101,6 +101,8 @@ export default function Studio({ id, name, children }) {
     overlay = useRef(),
     slider = useRef(),
     drag = useRef();
+  const [attempt, retry] = useState(0);
+  const [filmOpen, openFilm] = useState(false);
   const [status, set] = useState("loading"),
     [wide, setWide] = useState(false),
     [play, toggle] = useState(true),
@@ -109,20 +111,42 @@ export default function Studio({ id, name, children }) {
   const c = cfg.current;
   function run(v) {
     c.run = v;
+    c.wake?.();
     toggle(v);
   }
   useEffect(() => {
+    if (!wide) return;
+    const el = panel.current;
+    const trigger = el.querySelector('[aria-label="Свернуть 3D"]');
+    trigger?.focus({ preventScroll: true });
     const close = (e) => {
-      if (e.key === "Escape" && wide) {
+      if (e.key === "Escape") {
         e.preventDefault();
         e.stopPropagation();
         setWide(false);
+      } else if (e.key === "Tab") {
+        const nodes = [
+          ...el.querySelectorAll("button:not(:disabled),input"),
+        ].filter((x) => x.getClientRects().length);
+        const i = nodes.indexOf(document.activeElement);
+        if (i === -1 || (e.shiftKey ? i === 0 : i === nodes.length - 1)) {
+          e.preventDefault();
+          nodes[e.shiftKey ? nodes.length - 1 : 0]?.focus();
+        }
       }
     };
-    if (wide) window.addEventListener("keydown", close, true);
-    return () => window.removeEventListener("keydown", close, true);
+    window.addEventListener("keydown", close, true);
+    return () => {
+      window.removeEventListener("keydown", close, true);
+      if (trigger?.isConnected) trigger.focus({ preventScroll: true });
+    };
   }, [wide]);
   useEffect(() => {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches)
+      run(false);
+  }, []);
+  useEffect(() => {
+    if (!main.current) return;
     let stopped = false,
       scene,
       raf,
@@ -130,26 +154,36 @@ export default function Studio({ id, name, children }) {
       visible = true,
       dirty = true;
     const canvas = main.current;
-    c.t = 0;
     c.changed = true;
     set("loading");
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches)
-      run(false);
+    function wake() {
+      if (!stopped && visible && scene && raf == null)
+        raf = requestAnimationFrame(loop);
+    }
+    c.wake = wake;
     const observer = new IntersectionObserver(([e]) => {
       visible = e.isIntersecting;
       last = 0;
       dirty = true;
+      wake();
     });
     observer.observe(canvas);
     const lost = () => {
       if (!stopped) {
+        stopped = true;
+        setWide(false);
+        setRig(false);
         set("error");
         cancelAnimationFrame(raf);
         observer.disconnect();
+        resize.disconnect();
+        scene?.dispose();
+        scene = null;
       }
     };
     canvas.addEventListener("webglcontextlost", lost);
     function loop(now) {
+      raf = null;
       if (stopped) return;
       if (visible && (dirty || c.run || c.changed)) {
         if (c.run && last)
@@ -157,15 +191,23 @@ export default function Studio({ id, name, children }) {
             (c.t + (Math.max(0, Math.min(now - last, 90)) * c.speed) / cycle) %
             1;
         slider.current.value = Math.round(c.t * 1000);
-        scene.draw(c.t, c.az, c.el, c.zoom, c.show, c.detail, cycle);
+        try {
+          scene.draw(c.t, c.az, c.el, c.zoom, c.show, c.detail, cycle);
+        } catch {
+          lost();
+          return;
+        }
         last = now;
         dirty = false;
         c.changed = false;
       }
       if (!c.run) last = 0;
-      raf = requestAnimationFrame(loop);
+      if (c.run) wake();
     }
-    const resize = new ResizeObserver(() => (dirty = true));
+    const resize = new ResizeObserver(() => {
+      dirty = true;
+      wake();
+    });
     resize.observe(canvas);
     import("./renderScene.js")
       .then(async (mod) => {
@@ -183,31 +225,48 @@ export default function Studio({ id, name, children }) {
               : base;
         });
         loop(0);
-        set("ok");
+        if (!stopped) set("ok");
       })
       .catch(lost);
     return () => {
       stopped = true;
+      delete c.wake;
       observer.disconnect();
       resize.disconnect();
       canvas.removeEventListener("webglcontextlost", lost);
       cancelAnimationFrame(raf);
       scene?.dispose();
     };
-  }, [id, clip, real, raw, source]);
+  }, [id, clip, real, raw, source, attempt]);
   function change(v) {
     Object.assign(c, v, { changed: true });
+    c.wake?.();
   }
   if (status === "error")
     return (
       <>
-        <small>3D недоступно в этом браузере. Показываем видео.</small>
+        <p role="status">Не удалось отобразить 3D. Доступна видеосхема.</p>
+        <button
+          className="pill"
+          onClick={() => {
+            set("loading");
+            retry((n) => n + 1);
+          }}
+        >
+          Повторить загрузку 3D
+        </button>
         {children}
       </>
     );
   return (
     <>
-      <section ref={panel} className={"model3d" + (wide ? " modelwide" : "")}>
+      <section
+        role={wide ? "dialog" : undefined}
+        aria-modal={wide || undefined}
+        aria-label={wide ? "3D · " + name : undefined}
+        ref={panel}
+        className={"model3d" + (wide ? " modelwide" : "")}
+      >
         <div
           style={{
             display: "flex",
@@ -238,12 +297,20 @@ export default function Studio({ id, name, children }) {
         <div
           className="modelstage"
           onPointerDown={(e) => {
+            if (!e.isPrimary || e.button !== 0) return;
             e.currentTarget.setPointerCapture(e.pointerId);
             drag.current = [e.clientX, e.clientY, c.az, c.el];
           }}
-          onLostPointerCapture={() => (drag.current = null)}
+          onLostPointerCapture={(e) => {
+            if (e.isPrimary) drag.current = null;
+          }}
           onPointerMove={(e) => {
-            if (!drag.current) return;
+            if (
+              !drag.current ||
+              !e.isPrimary ||
+              !e.currentTarget.hasPointerCapture(e.pointerId)
+            )
+              return;
             const [x, y, a, b] = drag.current;
             change({
               az: a - (e.clientX - x) * 0.012,
@@ -299,7 +366,7 @@ export default function Studio({ id, name, children }) {
           </button>
         </div>
         <div
-          className="modelbar"
+          className={"modelbar modelviews" + (footDetail ? " footviews" : "")}
           style={{ flexWrap: "wrap", justifyContent: "center" }}
         >
           {footDetail && (
@@ -332,6 +399,7 @@ export default function Studio({ id, name, children }) {
           </button>
         </div>
         <div
+          className="modelinfo"
           style={{
             textAlign: "center",
             fontSize: 12,
@@ -349,43 +417,46 @@ export default function Studio({ id, name, children }) {
                 : "Расчётная анимация"}
           </strong>{" "}
           {rig ? "· Анатомическая модель" : ""}
-          {source && !source.upperOnly && real && (
-            <button
-              style={{ margin: "6px auto" }}
-              aria-pressed={raw}
-              onClick={() => setRaw(!raw)}
-            >
-              {raw ? "Вернуть коррекцию" : "Без коррекции"}
-            </button>
-          )}
-          {available && !clip && (
-            <button
-              style={{ margin: "6px auto" }}
-              onClick={() => setUseRecording(!useRecording)}
-            >
-              {real ? "Сравнить со схемой" : "Показать захват движения"}
-            </button>
-          )}
-          <br />
-          {clip
-            ? "Поза восстановлена по видео без инвентаря."
-            : real
-              ? source
-                ? raw
-                  ? "Поза с одной камеры. Возможны ошибки глубины и опоры. Инвентарь скрыт."
-                  : source.upperOnly
-                    ? "По видео восстановлены движения рук. Положение ног и опора рассчитаны моделью."
-                    : "Темп и движение суставов взяты из видео. Опора, хват и траектория скорректированы расчётной моделью."
-                : "Движение человека перенесено на пропорции модели."
-              : note}
-          <br />
-          Проведите по модели для поворота
-          {show && (
-            <>
-              <br />
-              Углы модели приблизительны
-            </>
-          )}
+          <div className="modelcompare">
+            {source && !source.upperOnly && real && (
+              <button
+                style={{ margin: "6px auto" }}
+                aria-pressed={raw}
+                onClick={() => setRaw(!raw)}
+              >
+                {raw ? "Вернуть коррекцию" : "Без коррекции"}
+              </button>
+            )}
+            {available && !clip && (
+              <button
+                style={{ margin: "6px auto" }}
+                onClick={() => setUseRecording(!useRecording)}
+              >
+                {real ? "Сравнить со схемой" : "Показать захват движения"}
+              </button>
+            )}
+          </div>
+          <div className="modelhint">
+            {clip
+              ? "Поза восстановлена по видео без инвентаря."
+              : real
+                ? source
+                  ? raw
+                    ? "Поза с одной камеры. Возможны ошибки глубины и опоры. Инвентарь скрыт."
+                    : source.upperOnly
+                      ? "По видео восстановлены движения рук. Положение ног и опора рассчитаны моделью."
+                      : "Темп и движение суставов взяты из видео. Опора, хват и траектория скорректированы расчётной моделью."
+                  : "Движение человека перенесено на пропорции модели."
+                : note}
+            <br />
+            Проведите по модели для поворота
+            {show && (
+              <>
+                <br />
+                Углы модели приблизительны
+              </>
+            )}
+          </div>
         </div>
       </section>
       {real && source && (
@@ -445,12 +516,14 @@ export default function Studio({ id, name, children }) {
       <details
         className="disclose"
         onToggle={(e) => {
-          if (e.currentTarget.open) run(false);
-          else e.currentTarget.querySelector("video")?.pause();
+          if (e.currentTarget.open) {
+            openFilm(true);
+            run(false);
+          } else e.currentTarget.querySelector("video")?.pause();
         }}
       >
         <summary>Открыть видео со схемой</summary>
-        {children}
+        {filmOpen && children}
       </details>
     </>
   );

@@ -422,3 +422,50 @@ test('New camera views and partial recordings identify their source', async ({pa
     await expect(page.getByRole('link',{name:'Исходное видео'})).toBeVisible()
   }
 })
+
+test('paused comparison, landscape focus, and recovery preserve the selected frame',async({page})=>{
+  await page.setViewportSize({width:390,height:844})
+  await demo(page)
+  await page.goto('/?qa=landscape#3d-327')
+  await expect(page.getByText(/Анатомическая модель/).first()).toBeVisible()
+  await click(page,'Пауза 3D')
+  const slider=page.getByRole('slider',{name:'Фаза движения'})
+  await slider.press('Home')
+  await slider.press('PageUp')
+  const value=await slider.inputValue()
+  expect(Number(value)).toBeGreaterThan(0)
+  for(const name of ['Без коррекции','Вернуть коррекцию','Сравнить со схемой','Показать захват движения']){
+    await click(page,name)
+    await expect(page.getByText('Загрузка 3D…')).toHaveCount(0)
+    await expect(slider).toHaveValue(value)
+  }
+  await click(page,'Развернуть 3D')
+  const panel=page.getByRole('dialog',{name:/3D/})
+  for(const [width,height] of [[568,320],[844,390],[390,844]]){
+    await page.setViewportSize({width,height})
+    await expect.poll(()=>panel.evaluate(e=>e.scrollHeight-e.clientHeight)).toBeLessThanOrEqual(1)
+  }
+  for(let i=0;i<20;i++){
+    await page.keyboard.press('Tab')
+    expect(await panel.evaluate(e=>e.contains(document.activeElement))).toBeTruthy()
+  }
+  await page.locator('.modelstage canvas').first().evaluate(e=>e.dispatchEvent(new Event('webglcontextlost',{cancelable:true})))
+  await expect(panel).toHaveCount(0)
+  await click(page,'Повторить загрузку 3D')
+  await expect(page.getByText(/Анатомическая модель/).first()).toBeVisible()
+  await expect(slider).toHaveValue(value)
+})
+
+test('same-document 3D links switch exercises without a reload',async({page})=>{
+  await demo(page)
+  await nav(page,'План')
+  await click(page,'Заменить: Обратная бабочка')
+  await page.evaluate(()=>{location.hash='3d-19'})
+  const row=page.getByRole('img',{name:/3D · Тяга горизонтального блока узким хватом/})
+  await expect(row).toBeVisible()
+  await page.evaluate(()=>{location.hash='3d-682'})
+  await expect(page.getByRole('img',{name:/3D · Toe yoga/})).toBeVisible()
+  await expect(button(page,'Добавить на сегодня')).toBeVisible()
+  await page.evaluate(()=>{location.hash='row'})
+  await expect(row).toBeVisible()
+})

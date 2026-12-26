@@ -1,5 +1,4 @@
-import {videoIDs,recordedIDs} from "./recordings.mjs";
-import {hasScene} from "./poses.mjs";
+import {videoIDs,recordedIDs,hasScene} from "./sceneIndex.mjs";
 import {CustomExercises,Trend} from './CustomExercises';
 import {useState,useMemo} from 'react';
 import {Search, X, SlidersHorizontal, Bookmark, Clock3, LibraryBig, Check, ChevronRight, Repeat2, HeartPulse, Clock4, Layers, Frown, CircleMinus, Flame, Play} from 'lucide-react';

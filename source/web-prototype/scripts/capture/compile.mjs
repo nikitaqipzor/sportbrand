@@ -269,6 +269,7 @@ console.log(
   [...seen].filter((id) => !best[id]),
 );
 fs.writeFileSync("app/fitness/capture/video.json", JSON.stringify(best));
+fs.writeFileSync("app/fitness/capture/videoIds.json", JSON.stringify(Object.keys(best).map(Number))+"\n");
 fs.writeFileSync(
   "scripts/capture/sources.json",
   JSON.stringify(
