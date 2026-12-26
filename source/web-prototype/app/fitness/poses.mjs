@@ -84,6 +84,7 @@ export function pose(id, t) {
   }
   const m = originals[id],
     bench = [396, 398, 439, 441].includes(id),
+    backSquat = [426, 427, 430].includes(id),
     squat = [419, 426, 427, 428, 430, 454].includes(id),
     hinge = [423, 434, 436, 463].includes(id),
     calf = [449, 464, 673].includes(id),
@@ -101,8 +102,9 @@ export function pose(id, t) {
         ? (m === "low" ? 0.84 : [419, 428].includes(id) ? 0.37 : 0.6) * u
         : 0;
 
-  const shin = squat ? 0.57 * u : hinge ? 0.12 * u : 0,
-    thigh = squat ? 1.69 * u : hinge ? 0.54 * u : 0;
+  const shin = backSquat ? 0.08 + 0.49 * u + 0.067 * sin(PI * u)
+      : squat ? 0.57 * u : hinge ? 0.12 * u : 0,
+    thigh = backSquat ? 0.03 + 1.66 * u : squat ? 1.69 * u : hinge ? 0.54 * u : 0;
   const heel = calf ? (id === 673 ? 0.072 : 0.085) * u : 0;
   const ankle = bench
     ? [0.27, 0.09, 0.41]
@@ -111,22 +113,25 @@ export function pose(id, t) {
         0.09 + heel,
         calf ? 0.195 - sqrt(0.195 ** 2 - heel ** 2) : 0,
       ];
+  // Track the knee over the turned-out foot. Adjust the sagittal projection
+  // as the thigh abducts, keeping the actual femur length constant.
+  const toeOut = backSquat ? 0.15 : 0;
   const knee = bench
     ? [0.25, 0.52, 0.41]
-    : plus(ankle, [0, cos(shin), sin(shin)], 0.435);
+    : plus(ankle, [sin(toeOut) * sin(shin), cos(shin), cos(toeOut) * sin(shin)], 0.435);
+  const inward = knee[0] - 0.102;
+  const projected = backSquat ? sqrt(0.44 ** 2 - inward ** 2) : squat ? 0.424 : 0.438;
   const hip = bench
     ? [0.102, 0.523, 0]
-    : plus(knee, [
-        squat ? -0.118 : -0.088,
-        (squat ? 0.424 : 0.438) * cos(thigh),
-        -(squat ? 0.424 : 0.438) * sin(thigh),
-      ]);
-  // Solve the torso angle from the rack point to keep the back squat bar over the foot.
-  if ([426, 427, 430].includes(id)) {
-    const rack = m === "low" ? 0.47 : 0.566;
+    : plus(knee, [-inward, projected * cos(thigh), -projected * sin(thigh)]);
+  // The lower rack rests farther behind the shoulder blades on the bind
+  // mesh. Use one offset for the torso solve and both grip targets.
+  const rackHeight = m === "low" ? 0.496 : 0.566;
+  const rackDepth = m === "low" ? 0.143 : 0.090;
+  if (backSquat) {
     pitch =
-      Math.atan2(0.105, rack) +
-      Math.asin((0.046 - hip[2]) / Math.hypot(0.105, rack));
+      Math.atan2(rackDepth, rackHeight) +
+      Math.asin((0.046 - hip[2]) / Math.hypot(rackDepth, rackHeight));
   }
   const up = [0, cos(pitch), sin(pitch)],
     forward = [0, -sin(pitch), cos(pitch)];
@@ -140,22 +145,26 @@ export function pose(id, t) {
     tilt = 0,
     pole = [0.7, -0.1, -1];
   if (bench) {
-    hand = plus(shoulder, [
-      (m === "close"
-        ? 0.232
-        : m === "neutral"
-          ? 0.278
-          : id === 396
-            ? 0.266 + 0.123 * u
-            : 0.39) - 0.203,
-      (m === "close" ? 0.66 : 0.636) * (1 - u) + 0.158 * u,
-      (m === "close" ? 0.24 : 0.173) * u,
-    ]);
-    pole = [0, -1, 0];
     bar = id >= 439;
+    // Sweep the humerus first. The old wrist-first pole solve forced the
+    // elbows out to the sides and then back in under an unchanged grip.
+    const width = m === "close" ? 0.232 : m === "neutral" ? 0.278 :
+      id === 396 ? 0.266 + 0.123 * u : 0.39;
+    const offset = width - shoulder[0];
+    const elbowX = offset * (0.315 / 0.665 + (0.35 / 0.665) * (2 - u) * u);
+    const radius = sqrt(0.315 ** 2 - elbowX ** 2);
+    const bottomRadius = sqrt(0.315 ** 2 - ((id === 396 ? 0.389 : width) - shoulder[0]) ** 2);
+    const lower = m === "close" ? 0.176 : 0.182;
+    const arc = 0.072 + u * (acos((lower - 0.35) / bottomRadius) - 0.072);
+    elbow = plus(shoulder, [elbowX, radius * cos(arc), radius * sin(arc)]);
+    // At the chest the forearm is vertical. Near extension the hand
+    // finishes over the shoulder with a small residual elbow bend.
+    const dx = offset - elbowX;
+    const dz = -(0.315 * sin(0.072) + 0.043 * sin(PI * u)) * (1 - u);
+    hand = plus(elbow, [dx, sqrt(0.35 ** 2 - dx ** 2 - dz ** 2), dz]);
     turn = m === "neutral" ? PI / 2 : 0;
   } else if ([426, 427, 430, 436, 449].includes(id)) {
-    hand = local(0.441, m === "low" ? 0.47 : 0.566, -0.105);
+    hand = local(0.441, rackHeight, -rackDepth);
     bar = true;
     pole = [0.25, -1, -0.44];
   } else if ([428, 419].includes(id)) {
@@ -230,6 +239,7 @@ export function pose(id, t) {
     bench,
     heel,
     foot: calf ? Math.asin(heel / 0.195) : 0,
+    footYaw: toeOut,
     headTilt: 0,
     neck: squat || hinge ? -pitch * 0.36 : 0,
     focus,

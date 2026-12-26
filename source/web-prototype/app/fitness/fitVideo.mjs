@@ -11,7 +11,7 @@ const cross = ([x, y, z], [a, b, c]) => [
 
 // Rotate the elbow/knee around the line between the constrained endpoints.
 // This preserves both bone lengths and keeps the contact with the prop or floor.
-function bend(q, observed, from, joint, to) {
+function bend(q, observed, from, joint, to, limit = 0.32) {
   const a = q[from],
     line = sub(q[to], a),
     len = Math.hypot(...line);
@@ -23,7 +23,7 @@ function bend(q, observed, from, joint, to) {
   const hint = sub(observed[joint], observed[from]);
   const r = Math.hypot(...radial);
   if (r < 0.008) return;
-  const delta = 0.32 * Math.tanh(dot(hint, tangent) / (r * 0.14));
+  const delta = limit * Math.tanh(dot(hint, tangent) / (r * 0.14));
   const adjusted = q[joint].map(
     (x, i) =>
       x + radial[i] * (Math.cos(delta) - 1) + tangent[i] * Math.sin(delta),
@@ -43,8 +43,21 @@ export function fitVideo(id, clip, t) {
     [target.other, measured.other],
   ]) {
     if (!q) continue;
-    bend(q, hint, "shoulder", "elbow", "hand");
-    if (!clip.upperOnly) bend(q, hint, "hip", "knee", "ankle");
+    // Bench support fixes the legs. Restrict transverse movement near the
+    // bottom of the press so a side-view recording cannot pull the elbow
+    // out from underneath the bar.
+    const press = id === 396 || id === 398 || id === 439 || id === 441;
+    const limit = press
+      ? 0.024 + 0.088 * Math.min(1, Math.max(0, (q.hand[1] - 0.73) / 0.34))
+      : 0.32;
+    // Both forearms support the TRX crunch throughout the recorded rep.
+    if (id !== 497) bend(q, hint, "shoulder", "elbow", "hand", limit);
+    if (!clip.upperOnly && !press) {
+      // A front-view landmark fit must not push a loaded knee far outside
+      // its foot plane. Retain small measured deviations around the hinge.
+      const loadedSquat = id === 426 || id === 427 || id === 430;
+      bend(q, hint, "hip", "knee", "ankle", loadedSquat ? 0.044 : 0.32);
+    }
   }
   return target;
 }

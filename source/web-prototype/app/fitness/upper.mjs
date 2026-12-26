@@ -412,9 +412,28 @@ export function upper(id, t, pattern) {
             thigh,
             shin,
           );
+        } else if (erg) {
+          // Only the seat travels. The rail and both feet stay in world space.
+          box([0, 0.264, z], [0.356, 0.072, 0.312]);
+          box([0, 0.223, z], [0.15, 0.042, 0.21], 0, metal);
+          box([0, 0.167, 0.258], [0.092, 0.074, 1.09], 0, metal);
+          for (const end of [-0.253, 0.739]) {
+            box([0, 0.092, end], [0.082, 0.136, 0.078], 0, metal);
+            box([0, 0.021, end], [0.428, 0.042, 0.091]);
+          }
         } else seat(z, 0.3);
-        if (id !== 107) box([0, 0.135, 0.829], [0.482, 0.083, 0.197], -0.48);
-        if (erg) box([0, 0.202, 0.28], [0.092, 0.09, 1.168], 0, metal);
+        if (id !== 107) {
+          // Plant the full sole on the top face, using the ankle as the
+          // reference. The footboard stays fixed through slide and recovery.
+          foot = erg ? -0.786 : -1.018;
+          const board = [
+            0,
+            ankle[1] - 0.1068 * cos(foot) - 0.066 * sin(foot),
+            ankle[2] - 0.1068 * sin(foot) + 0.066 * cos(foot),
+          ];
+          box(board, [0.472, 0.04, 0.309], foot);
+          pair([0.158, 0.012, board[2]], [0.158, board[1], board[2]], 0.022);
+        }
       } else if (is(22, 23, 24)) {
         sit(0.046);
         box([0, 0.918, 0.175], [0.26, 0.318, 0.065]);
@@ -458,7 +477,25 @@ export function upper(id, t, pattern) {
         other.elbow = step(other.shoulder, [sin(a) - 0.48, -0.24, cos(a)], arm);
         other.hand = step(other.elbow, [sin(a) - 0.67, -0.14, cos(a)], fore);
       }
-      if (trx) suspension(1);
+      if (erg || is(19, 20, 21)) {
+        // A single central cable leaves clearance for the athlete's knees.
+        // Keep the machine end stationary instead of following the shoulder.
+        const anchor = [0, erg ? 0.583 : 0.701, 1.324];
+        const eye = [0, hand[1], hand[2] + (erg || id === 20 ? 0 : 0.124)];
+        if (erg || id === 20) cross(hand, w + 0.055, 0.016);
+        else {
+          const top = add(hand, [0, 0.067, 0]);
+          const bottom = add(hand, [0, -0.067, 0]);
+          grip(top, bottom, 0.017, pad);
+          grip(top, eye, 0.011);
+          grip(bottom, eye, 0.011);
+        }
+        rod(eye, anchor, 0.006, cable);
+        ball(eye, 0.022, metal);
+        box([0, anchor[1] / 2, anchor[2] + 0.044], [0.109, anchor[1], 0.088], 0, metal);
+        box([0, 0.025, anchor[2]], [0.524, 0.05, 0.16]);
+        ball(anchor, 0.053, pad);
+      } else if (trx) suspension(1);
       else if (id === 107) wire(ankle, band);
       else if (is(22, 23, 24))
         pair(hand, [0.461, high ? 1.736 : 0.232, 0.737], 0.028);
@@ -644,6 +681,10 @@ export function upper(id, t, pattern) {
       } else {
         reach([w, y, 0], [id === 504 ? 0.1 : 0.72, -1, 0.562]);
         cross([0, 2.346, 0], 0.646, 0.022);
+        // Rear uprights keep the hanging athlete and the bar visible.
+        pair([0.624, 2.346, 0], [0.624, 2.346, -0.39], 0.029, 0x526279);
+        pair([0.624, 0.034, -0.39], [0.624, 2.346, -0.39], 0.036, 0x354357);
+        pair([0.624, 0.034, -0.6], [0.624, 0.034, 0.46], 0.034, 0x354357);
         if (is(505, 31, 669))
           pair(
             [w, 2.346, -0.105],

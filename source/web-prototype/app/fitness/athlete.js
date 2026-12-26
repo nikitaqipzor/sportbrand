@@ -1,3 +1,5 @@
+import { paintMuscles } from "./musclePaint.js";
+import { applyRelief } from "./relief.js";
 import * as T from "three";
 const vec = (...args) => new T.Vector3(...args);
 const front = vec(0, 0, 1),
@@ -34,23 +36,48 @@ function basis(direction, normal) {
 }
 // Rest-space coordinates are interpolated before the material boundaries are
 // drawn. A binary per-vertex shorts mask turns into large teeth at the waist.
-function finishMaterial(shader) {
-  shader.fragmentShader = shader.fragmentShader.replace(
-    "#include <color_fragment>",
-    `
-    float height = vColor.r - 1.0;
-    float feather = max(0.001, fwidth(height) * 0.65);
-    float hem = smoothstep(-0.178 - feather, -0.178 + feather, height);
-    float belt = smoothstep(0.103 - feather, 0.103 + feather, height);
-    float cloth = hem * (1.0 - belt);
-    float piping = smoothstep(0.077 - feather, 0.077 + feather, height)
-      + 0.6 * (1.0 - smoothstep(-0.165 - feather, -0.165 + feather, height));
-    vec3 fabric = mix(vec3(0.012,0.022,0.046), vec3(0.041,0.062,0.106), piping);
-    vec3 surface = mix(vec3(0.638,0.696,0.768), fabric, cloth);
-    float muscle = smoothstep(0.14, 0.72, vColor.g);
-    diffuseColor.rgb *= mix(surface, vec3(1.0,0.084,0.017), muscle) * vColor.b;
-    `,
-  );
+function finishMaterial(shader, intensity) {
+  shader.uniforms.muscleMode = intensity;
+  shader.vertexShader =
+    "attribute float paint; varying float region;\n" +
+    shader.vertexShader.replace(
+      "#include <begin_vertex>",
+      "#include <begin_vertex>\n region = paint;",
+    );
+  shader.fragmentShader =
+    "uniform float muscleMode; varying float region;\n" +
+    shader.fragmentShader
+      .replace(
+        "#include <color_fragment>",
+        `
+      float height = vColor.r - 1.0;
+      float feather = max(0.001, fwidth(height) * 0.65);
+      float hem = smoothstep(-0.178 - feather, -0.178 + feather, height);
+      float belt = smoothstep(0.103 - feather, 0.103 + feather, height);
+      float cloth = hem * (1.0 - belt);
+      float piping = smoothstep(0.077 - feather, 0.077 + feather, height)
+        + 0.6 * (1.0 - smoothstep(-0.165 - feather, -0.165 + feather, height));
+      vec3 fabric = mix(vec3(0.014,0.018,0.026), vec3(0.045,0.057,0.08), piping);
+      vec3 surface = mix(vec3(0.284,0.299,0.316), fabric, cloth);
+      float edge = max(0.21, 0.74 * fwidth(vColor.g));
+      float mainZone = step(0.5, muscleMode) * smoothstep(0.5-edge, 0.5+edge, vColor.g);
+      float softEdge = max(0.21, 0.74 * fwidth(region));
+      float supportZone = step(1.5, muscleMode) * smoothstep(0.5-softEdge, 0.5+softEdge, region);
+      vec3 warm = mix(vec3(0.94, 0.414, 0.005), vec3(0.94, 0.029, 0.012), mainZone);
+      float highlight = max(mainZone, supportZone);
+      diffuseColor.rgb *= mix(surface, warm, highlight) * vColor.b;
+      `,
+      )
+      .replace(
+        "#include <emissivemap_fragment>",
+        `#include <emissivemap_fragment>
+       totalEmissiveRadiance += 0.084 * warm * highlight * vColor.b;`,
+      )
+      .replace(
+        "#include <roughnessmap_fragment>",
+        `#include <roughnessmap_fragment>
+       roughnessFactor += 0.28 * cloth * (1.0-highlight);`,
+      );
 }
 // Enhance the relief of the bind surface without shifting any landmarks.
 // Only the normal component of the neighbour average measures local cavities.
@@ -64,36 +91,23 @@ function finishNormals(geometry) {
     for (let k = 0; k < 3; k++) {
       const a = index[i + k],
         b = index[i + ((k + 1) % 3)];
-      edge.set(
-        position.getX(b) - position.getX(a),
-        position.getY(b) - position.getY(a),
-        position.getZ(b) - position.getZ(a),
-      ).normalize();
-      sum[a] += normal.getX(a) * edge.x + normal.getY(a) * edge.y + normal.getZ(a) * edge.z;
+      edge
+        .set(
+          position.getX(b) - position.getX(a),
+          position.getY(b) - position.getY(a),
+          position.getZ(b) - position.getZ(a),
+        )
+        .normalize();
+      sum[a] +=
+        normal.getX(a) * edge.x +
+        normal.getY(a) * edge.y +
+        normal.getZ(a) * edge.z;
       count[a]++;
     }
   }
-  const n = vec();
   for (let i = 0; i < position.count; i++) {
     const cavity = Math.max(0, sum[i] / Math.max(count[i], 1));
     color.setZ(i, 1 - Math.min(0.42, 1.65 * cavity));
-    const x = position.getX(i),
-      y = position.getY(i),
-      z = position.getZ(i);
-    if (Math.abs(x) > 0.18 || y < 0.1 || y > 0.56 || z < 0.045) continue;
-    n.fromBufferAttribute(normal, i);
-    const strength = T.MathUtils.smoothstep(n.z, 0.25, 0.85);
-    function ridge(cx, cy, width, height, depth) {
-      const dx = (Math.abs(x) - cx) / width, dy = (y - cy) / height;
-      const slope = 2 * depth * strength * Math.exp(-dx * dx - dy * dy);
-      n.x += Math.sign(x) * slope * dx / width;
-      n.y += slope * dy / height;
-    }
-    ridge(0.082, 0.428, 0.076, 0.056, 0.014);
-    ridge(0.077, 0.365, 0.07, 0.021, -0.003);
-    for (const h of [0.165, 0.225, 0.279, 0.323])
-      ridge(0.039, h, 0.033, 0.024, 0.006);
-    n.normalize().toArray(normal.array, i * 3);
   }
 }
 // Each hand is independent. A rod must stay at the palm during the cycle,
@@ -110,12 +124,15 @@ export function handleGrips(frames) {
         if (part?.type !== "rod") return;
         const q = s < 0 && frame.other ? frame.other : frame;
         const hand = world(q.hand, s);
-        const a = vec(...part.a), axis = vec(...part.b).sub(a);
+        const a = vec(...part.a),
+          axis = vec(...part.b).sub(a);
         const length = axis.length();
         if (length < 0.09) return;
         axis.normalize();
         const along = hand.clone().sub(a).dot(axis);
-        const gap = hand.distanceTo(a.addScaledVector(axis, T.MathUtils.clamp(along, 0, length)));
+        const gap = hand.distanceTo(
+          a.addScaledVector(axis, T.MathUtils.clamp(along, 0, length)),
+        );
         if (gap > 0.015) return;
         // Prefer a centred grip to a structural bar at the same intersection.
         score += gap + 0.01 * Math.abs(along / length - 0.5);
@@ -123,92 +140,27 @@ export function handleGrips(frames) {
       if (score < best) {
         best = score;
         const d = vec(...rod.b).sub(vec(...rod.a));
-        const sign = Math.abs(d.x) >= Math.max(Math.abs(d.y), Math.abs(d.z))
-          ? Math.sign(d.x) * s
-          : Math.abs(d.y) > Math.abs(d.z) ? Math.sign(d.y) : Math.sign(d.z);
+        const sign =
+          Math.abs(d.x) >= Math.max(Math.abs(d.y), Math.abs(d.z))
+            ? Math.sign(d.x) * s
+            : Math.abs(d.y) > Math.abs(d.z)
+              ? Math.sign(d.y)
+              : Math.sign(d.z);
         grips[s] = { i, sign };
       }
     });
   }
   return grips;
 }
-const holding = (grips, s, id) => grips === true ? (id !== 349 || s > 0) : !!grips?.[s];
+const holding = (grips, s, id) =>
+  grips === true ? id !== 349 || s > 0 : !!grips?.[s];
 function surface(data, focus, closed, id) {
-  const {
-    positions,
-    indices,
-    skinIndices,
-    skinWeights,
-    bones,
-    gripDelta,
-  } = data;
+  const { positions, indices, skinIndices, skinWeights, bones, gripDelta } =
+    data;
   const vertices = Float32Array.from(positions);
   const colors = new Float32Array(vertices.length);
-  const smooth = T.MathUtils.smoothstep;
-  for (let i = 0; i < vertices.length / 3; i++) {
-    const j = i * 3,
-      x = Math.abs(vertices[j]),
-      y = vertices[j + 1],
-      z = vertices[j + 2];
-    let w = 0;
-    for (let k = 0; k < 4; k++) {
-      const idx = 4 * i + k,
-        name = bones[skinIndices[idx]].name.replace(/[LR]$/, "");
-      const mass = skinWeights[idx];
-      const anterior = smooth(z, -0.03, 0.055);
-      if (name === "torso" || name === "spine" || name === "collar") {
-        if (focus === "chest")
-          w +=
-            mass *
-            anterior *
-            smooth(y, 0.34, 0.4) *
-            (1 - smooth(y, 0.502, 0.561)) *
-            smooth(x, 0.001, 0.025);
-        if (focus === "back")
-          w +=
-            mass *
-            (1 - anterior) *
-            smooth(y, 0.135, 0.285) *
-            (1 - smooth(y, 0.47, 0.57));
-        if (focus === "core")
-          w +=
-            mass *
-            anterior *
-            (1 - smooth(y, 0.325, 0.405)) *
-            smooth(y, 0.07, 0.16);
-        if (focus === "trap")
-          w += mass * (1 - anterior) * smooth(y, 0.363, 0.515);
-      }
-      const h = bones[skinIndices[idx]].head,
-        t = bones[skinIndices[idx]].tail;
-      const a = vec(...h),
-        d = vec(...t).sub(a);
-      const v = vec(vertices[j], y, z).sub(a),
-        u = v.dot(d) / d.lengthSq();
-      const relative = v.z - u * d.z;
-      if (name === "upper") {
-        if (focus === "shoulder") w += mass * (1 - smooth(u, 0.19, 0.48));
-        if (focus === "biceps" || focus === "triceps")
-          w +=
-            mass *
-            smooth(u, 0.13, 0.35) *
-            (1 - smooth(u, 0.72, 0.94)) *
-            smooth(relative * (focus === "biceps" ? 1 : -1), -0.024, 0.031);
-      }
-      if (name === "fore" && focus === "forearm") w += mass;
-      if (name === "thigh" && (focus === "quad" || focus === "hamstring"))
-        w +=
-          mass *
-          (1 - smooth(u, 0.72, 0.954)) *
-          smooth(relative * (focus === "quad" ? 1 : -1), -0.02, 0.049);
-      if (name === "shin" && focus === "calf")
-        w += mass * (1 - smooth(u, 0.49, 0.81)) * smooth(-relative, 0, 0.048);
-      if ((name === "pelvis" || name === "thigh") && focus === "glute")
-        w += mass * (1 - anterior) * smooth(y, -0.2, -0.053);
-    }
-    // Pack garment height, muscle involvement and cavity shading in vColor.
-    colors[j] = x > 0.3 ? 1.5 : 1 + y;
-    colors[j + 1] = w;
+  for (let j = 0; j < vertices.length; j += 3) {
+    colors[j] = Math.abs(vertices[j]) > 0.3 ? 1.5 : 1 + vertices[j + 1];
     if (gripDelta && holding(closed, Math.sign(vertices[j]), id))
       for (let c = 0; c < 3; c++) vertices[j + c] += gripDelta[j + c];
   }
@@ -225,7 +177,9 @@ function surface(data, focus, closed, id) {
   );
   geometry.setIndex(indices);
   geometry.computeVertexNormals();
+  applyRelief(geometry);
   finishNormals(geometry);
+  paintMuscles(geometry, bones, id, focus);
   return geometry;
 }
 // One continuous surface, driven by the same joint targets as the angle overlay.
@@ -234,13 +188,15 @@ export function createAthlete(data, focus, closed = false, id) {
     surface(data, focus, closed, id),
     new T.MeshStandardMaterial({
       vertexColors: true,
-      roughness: 0.68,
-      metalness: 0.045,
+      roughness: 0.478,
+      metalness: 0.12,
       side: T.DoubleSide,
     }),
   );
   mesh.frustumCulled = false;
-  mesh.material.onBeforeCompile = finishMaterial;
+  const intensity = { value: 2 };
+  mesh.material.shadowSide = T.BackSide;
+  mesh.material.onBeforeCompile = (shader) => finishMaterial(shader, intensity);
   // The toes also have independent deformation channels for foot drills.
   const footDrill = [681, 682, 683].includes(id);
   const pos = mesh.geometry.attributes.position;
@@ -372,10 +328,15 @@ export function createAthlete(data, focus, closed = false, id) {
       const handGuide = normal("fore").applyQuaternion(handRot);
       if (held) {
         // Match the knuckle axis to the handle, independently of elbow flexion.
-        const grip = closed[s], rod = grip && p.props?.[grip.i];
-        const along = rod?.type === "rod"
-          ? vec(...rod.b).sub(vec(...rod.a)).multiplyScalar(grip.sign).normalize()
-          : vec(s, 0, 0).applyQuaternion(handRot);
+        const grip = closed[s],
+          rod = grip && p.props?.[grip.i];
+        const along =
+          rod?.type === "rod"
+            ? vec(...rod.b)
+                .sub(vec(...rod.a))
+                .multiplyScalar(grip.sign)
+                .normalize()
+            : vec(s, 0, 0).applyQuaternion(handRot);
         segment(
           "hand" + suffix,
           wrist,
@@ -435,6 +396,7 @@ export function createAthlete(data, focus, closed = false, id) {
   return {
     mesh,
     animate,
+    intensity,
     dispose() {
       skeleton.dispose();
       mesh.geometry.dispose();

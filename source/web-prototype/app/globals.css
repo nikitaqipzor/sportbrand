@@ -115,3 +115,23 @@ body:has(.modelwide){overflow:hidden}
  .modelviews button{font-size:11px}
  .modelviews{padding-inline:4px;gap:3px}
 }
+
+/* The header and floor share a continuous studio backdrop. */
+.model3d, .model3d.modelwide {background:#080a0e}
+.model3d>div:first-child {gap:6px}
+.model3d button.zoneKey {border:1px solid transparent;background:none;justify-items:start;align-content:center;gap:3px;line-height:1.2;min-width:0;padding:3px;text-align:left}
+.model3d button.zoneKey:hover {background:#ffffff0c;border-color:#ffffff30}
+.zoneKey span {display:flex;align-items:center;gap:6px;min-width:0}
+.zoneKey span::before {content:"";width:8px;height:8px;border-radius:50%;background:#ff392e;flex-shrink:0}
+.zoneKey span+span {color:#d3d6de;font-size:11px}
+.zoneKey span+span::before {background:#ffbd29}
+.model3d>div:first-child button:not(.zoneKey){flex:none}
+@container (max-width:340px) {
+  .model3d>div:first-child {padding-inline:6px!important;gap:3px}
+  .model3d>div:first-child button {font-size:11px;padding-inline:5px}
+  .zoneKey span+span {font-size:10px}
+}
+.zoneHint {display:block;margin:4px 0}
+@media(max-height:700px) {
+ .modelwide .modelhint:not(.modelwarning), .modelwide .rotateHint, .modelwide .zoneHint {display:none}
+}

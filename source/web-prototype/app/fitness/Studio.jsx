@@ -18,22 +18,20 @@ import {
   ZoomOut,
 } from "lucide-react";
 import { pose } from "./poses.mjs";
-const names = {
-  core: "Корпус",
-  back: "Спина",
-  hamstring: "Задняя часть бедра",
-  triceps: "Трицепсы",
-  forearm: "Предплечья",
-  chest: "Грудные",
-  quad: "Квадрицепсы",
-  glute: "Ягодичные",
-  biceps: "Бицепсы",
-  trap: "Трапеции",
-  calf: "Икроножные",
-  shoulder: "Дельты",
+import { muscleMap, muscleNames as names } from "./muscleMap.mjs";
+const sourceVariants = {
+  254: "Показаны круги большой амплитуды.",
+  497: "В исходном видео опора на предплечья.",
+  584: "В исходном видео прыжки через низкий барьер.",
+  585: "В исходном видео прыжки через низкий барьер.",
+  595: "В исходном видео прыжки через низкие барьеры.",
+  596: "В исходном видео прыжки через низкие барьеры.",
+  690: "В исходном видео вариант с подъёмом одной ноги.",
 };
 export default function Studio({ id, name, children }) {
   const { bench, focus, pitch, roll } = pose(id, 0);
+  const { primary, secondary } = muscleMap(id, focus);
+  const [mode, setMode] = useState(2);
   const pattern = patterns[id];
   const horizontal = Math.abs(pitch) > 1.1 || Math.abs(roll) > 0.8;
   const [clip, setClip] = useState(null),
@@ -77,25 +75,46 @@ export default function Studio({ id, name, children }) {
       : "Базовое движение. Детали варианта — в описании.";
 
   const footDetail = [681, 682, 683].includes(id);
+  const benchPress = [396, 398, 439, 441, 442].includes(id);
   const defaults = {
-    az: footDetail
-      ? 0.51
-      : pattern === "sideplank"
-        ? 0.32
-        : id === 349
-          ? -0.64
-          : bench
-            ? 0.88
-            : horizontal
-              ? 1.24
-              : ["back", "glute", "hamstring", "calf"].includes(focus)
-                ? 2.34
-                : 0.68,
-    el: footDetail ? 0.48 : bench ? 0.51 : horizontal ? 0.34 : 0.14,
+    az:
+      pattern === "pullup"
+        ? Math.PI - 0.16
+        : footDetail
+          ? 0.51
+          : pattern === "sideplank"
+            ? 0.32
+            : id === 349
+              ? -0.64
+              : bench
+                ? benchPress
+                  ? 0.38
+                  : 0.88
+                : horizontal
+                  ? 1.24
+                  : ["back", "glute", "hamstring", "calf"].includes(primary)
+                    ? 2.34
+                    : 0.68,
+    el: footDetail
+      ? 0.48
+      : benchPress
+        ? 0.8
+        : bench
+          ? 0.51
+          : horizontal
+            ? 0.34
+            : 0.14,
     zoom: 1,
     detail: footDetail,
   };
-  const cfg = useRef({ ...defaults, t: 0, run: true, speed: 1, show: true });
+  const cfg = useRef({
+    ...defaults,
+    t: 0,
+    run: true,
+    speed: 1,
+    show: true,
+    mode: 2,
+  });
   const panel = useRef(),
     main = useRef(),
     overlay = useRef(),
@@ -192,7 +211,7 @@ export default function Studio({ id, name, children }) {
             1;
         slider.current.value = Math.round(c.t * 1000);
         try {
-          scene.draw(c.t, c.az, c.el, c.zoom, c.show, c.detail, cycle);
+          scene.draw(c.t, c.az, c.el, c.zoom, c.show, c.detail, cycle, c.mode);
         } catch {
           lost();
           return;
@@ -275,9 +294,44 @@ export default function Studio({ id, name, children }) {
             padding: "12px 14px 0",
           }}
         >
-          <strong style={{ fontSize: 13 }}>
-            <span style={{ color: "#ff7744" }}>●</span> {names[focus]}
-          </strong>
+          {rig ? (
+            <button
+              className="zoneKey"
+              title="Нажмите, чтобы сменить режим подсветки"
+              aria-label={
+                "Подсветка мышц · " +
+                (mode === 0
+                  ? "выключена"
+                  : "основная группа — " +
+                    names[primary] +
+                    (mode === 2 && secondary.length
+                      ? ", дополнительно — " +
+                        secondary.map((key) => names[key]).join(", ")
+                      : ""))
+              }
+              onClick={() => {
+                const next =
+                  mode === 0 ? 2 : mode === 2 && secondary.length ? 1 : 0;
+                setMode(next);
+                change({ mode: next });
+              }}
+            >
+              {mode === 0 ? (
+                "Показать мышцы"
+              ) : (
+                <>
+                  <span>{names[primary]}</span>
+                  {mode === 2 && secondary.length > 0 && (
+                    <span>
+                      {secondary.map((key) => names[key]).join(" · ")}
+                    </span>
+                  )}
+                </>
+              )}
+            </button>
+          ) : (
+            <strong style={{ fontSize: 12 }}>{names[focus]}</strong>
+          )}
           <button
             aria-pressed={show}
             onClick={() => {
@@ -436,7 +490,7 @@ export default function Studio({ id, name, children }) {
               </button>
             )}
           </div>
-          <div className="modelhint">
+          <div className={"modelhint" + (raw || clip ? " modelwarning" : "")}>
             {clip
               ? "Поза восстановлена по видео без инвентаря."
               : real
@@ -449,18 +503,37 @@ export default function Studio({ id, name, children }) {
                   : "Движение человека перенесено на пропорции модели."
                 : note}
             <br />
-            Проведите по модели для поворота
-            {show && (
-              <>
-                <br />
-                Углы модели приблизительны
-              </>
+            {rig && (
+              <span className="zoneHint">
+                {mode === 0
+                  ? "Подсветка отключена."
+                  : "Красный — основная группа."}
+                {mode === 2 &&
+                  secondary.length > 0 &&
+                  " Жёлтый — вспомогательные."}
+                {" Нажмите на легенду для смены режима."}
+              </span>
             )}
+            <span className="rotateHint">
+              Проведите по модели для поворота
+              {show && (
+                <>
+                  <br />
+                  Углы модели приблизительны
+                </>
+              )}
+            </span>
           </div>
         </div>
       </section>
       {real && source && (
         <small className="muted">
+          {sourceVariants[id] && (
+            <>
+              {sourceVariants[id]}
+              <br />
+            </>
+          )}
           <a href={source.url} target="_blank" rel="noreferrer">
             Исходное видео
           </a>{" "}

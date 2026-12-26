@@ -54,3 +54,11 @@ For the next batch, prepare a local JSON manifest with file paths and unique IDs
     node scripts/capture/compile.mjs --append .motion-work/approved.json
 
 Preview writes .motion-work/preview.json. Inspect the original video at startMs through startMs + duration for the correct variant, subject, motion and equipment. Append preserves earlier clips and rejects existing IDs and duplicate source URLs. Running without a flag still rebuilds the library, so include all manifests in that case. The original manifest list above predates the expansion. For the complete source list use sources.json with the corresponding local file paths restored.
+
+### Studio expansion
+
+The next 17 entries use DVIDS public domain footage. Authors include CPT Matthew Holfinger, CPO Zachary Anderson and Derika Upshaw. Per-clip credits, URLs and timestamps are listed in coverage.csv. The local manifest for this batch is .motion-work/nextApproved.json. No DVIDS endorsement is implied.
+
+These are movement references. They do not measure the forces applied to the equipment. The arm-circle sample (254) shows the wide portion of the warm-up. The TRX knee tuck (497) uses forearm support. Jump drills (584, 585, 595, 596) use a low hurdle as the marker. The ladder drill (690) alternates a wide stance and single-leg lifts. The single-leg RDL reference (606) is titled Single Leg Balance on DVIDS and shows a hip hinge with the trailing leg extended. Its selected cycle starts 24.3 seconds into the source. The fitted model retains its own equipment, contacts and joint paths.
+
+A candidate with good landmark coverage may still be an introduction, dismount, partial stroke or different variation. The compiler now rejects clips lacking key joint excursions for rowing, hanging leg raises, atomic push-ups and single-leg hinges. It checks hand position during hanging exercises. Always inspect source frames again after changing selected windows.

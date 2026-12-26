@@ -2908,5 +2908,168 @@
     "author": "Taco fleur",
     "start": 6,
     "view": "center"
+  },
+  {
+    "id": 98,
+    "url": "https://www.dvidshub.net/video/764644/external-shoulder-rotation-fitness-workout",
+    "license": "Public Domain (DVIDS)",
+    "author": "DVIDS",
+    "title": "external shoulder rotation fitness workout",
+    "duration": 60,
+    "start": 7
+  },
+  {
+    "id": 225,
+    "url": "https://www.dvidshub.net/video/640994/russian-twist",
+    "license": "Public Domain (DVIDS)",
+    "title": "russian twist",
+    "author": "CPT Matthew Holfinger",
+    "start": 3,
+    "duration": 12,
+    "view": "top"
+  },
+  {
+    "id": 251,
+    "url": "https://www.dvidshub.net/video/888121/pfa-rowing-video",
+    "license": "Public Domain (DVIDS)",
+    "author": "CPO Zachary Anderson",
+    "title": "pfa rowing video",
+    "duration": 203,
+    "start": 97
+  },
+  {
+    "id": 254,
+    "url": "https://www.dvidshub.net/video/551356/arm-circles",
+    "license": "Public Domain (DVIDS)",
+    "title": "arm circles",
+    "author": "CPT Matthew Holfinger",
+    "start": 17,
+    "duration": 26
+  },
+  {
+    "id": 265,
+    "url": "https://www.dvidshub.net/video/551848/trunk-twists",
+    "license": "Public Domain (DVIDS)",
+    "title": "trunk twists",
+    "author": "CPT Matthew Holfinger",
+    "start": 19,
+    "duration": 28
+  },
+  {
+    "id": 485,
+    "url": "https://www.dvidshub.net/video/640286/trx-tricep-press",
+    "license": "Public Domain (DVIDS)",
+    "title": "trx tricep press",
+    "author": "CPT Matthew Holfinger",
+    "start": 4,
+    "duration": 27,
+    "view": "top"
+  },
+  {
+    "id": 497,
+    "url": "https://www.dvidshub.net/video/642040/trx-crunch-elbows",
+    "license": "Public Domain (DVIDS)",
+    "title": "trx crunch elbows",
+    "author": "CPT Matthew Holfinger",
+    "start": 0,
+    "duration": 9,
+    "view": "top"
+  },
+  {
+    "id": 499,
+    "url": "https://www.dvidshub.net/video/991796/dead-hanging-april",
+    "license": "Public Domain (DVIDS)",
+    "author": "Derika Upshaw",
+    "title": "dead hanging april",
+    "duration": 146,
+    "start": 63
+  },
+  {
+    "id": 503,
+    "url": "https://www.dvidshub.net/video/639937/dead-hang-pullup",
+    "license": "Public Domain (DVIDS)",
+    "title": "dead hang pullup",
+    "author": "CPT Matthew Holfinger",
+    "start": 7,
+    "duration": 79,
+    "view": "bottom"
+  },
+  {
+    "id": 584,
+    "url": "https://www.dvidshub.net/video/697841/hurdle-hops-forward-backward",
+    "license": "Public Domain (DVIDS)",
+    "title": "hurdle hops forward backward",
+    "author": "CPT Matthew Holfinger",
+    "start": 0,
+    "duration": 8,
+    "view": "center"
+  },
+  {
+    "id": 585,
+    "url": "https://www.dvidshub.net/video/697845/hurdle-hops-lateral",
+    "license": "Public Domain (DVIDS)",
+    "title": "hurdle hops lateral",
+    "author": "CPT Matthew Holfinger",
+    "start": 0,
+    "duration": 6,
+    "view": "center"
+  },
+  {
+    "id": 595,
+    "url": "https://www.dvidshub.net/video/697228/hurdle-hops-single-leg-forward",
+    "license": "Public Domain (DVIDS)",
+    "title": "hurdle hops single leg forward",
+    "author": "CPT Matthew Holfinger",
+    "start": 1,
+    "duration": 19,
+    "view": "center"
+  },
+  {
+    "id": 596,
+    "url": "https://www.dvidshub.net/video/697227/hurdle-hops-single-leg-lateral",
+    "license": "Public Domain (DVIDS)",
+    "title": "hurdle hops single leg lateral",
+    "author": "CPT Matthew Holfinger",
+    "start": 2,
+    "duration": 23,
+    "view": "center"
+  },
+  {
+    "id": 601,
+    "url": "https://www.dvidshub.net/video/757664/one-minute-jump-lunge-challenge",
+    "license": "Public Domain (DVIDS)",
+    "title": "one minute jump lunge challenge",
+    "author": "DVIDS",
+    "start": 33,
+    "duration": 60
+  },
+  {
+    "id": 606,
+    "url": "https://www.dvidshub.net/video/551827/single-leg-balance",
+    "license": "Public Domain (DVIDS)",
+    "title": "single leg balance",
+    "author": "CPT Matthew Holfinger",
+    "start": 18,
+    "duration": 30
+  },
+  {
+    "id": 690,
+    "url": "https://www.dvidshub.net/video/696962/hopscotch-single-leg-lift",
+    "license": "Public Domain (DVIDS)",
+    "title": "hopscotch single leg lift",
+    "author": "CPT Matthew Holfinger",
+    "start": 1,
+    "duration": 26,
+    "view": "center"
+  },
+  {
+    "id": 697,
+    "url": "https://www.dvidshub.net/video/699163/zig-zag-drill",
+    "license": "Public Domain (DVIDS)",
+    "title": "zig zag drill",
+    "author": "CPT Matthew Holfinger",
+    "start": 20,
+    "duration": 31,
+    "view": "center"
   }
 ]

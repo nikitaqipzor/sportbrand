@@ -38,6 +38,8 @@ for (const smoothInput of [true, false])
     );
     if (!src || optical[meta.id]) continue;
     const { id, title, url, license, author } = src;
+    // The leg and support checks below require both knees and ankles.
+    if (meta.upperOnly && [251, 498, 499, 509, 606].includes(id)) continue;
     if (!smoothInput && best[id]) continue;
     seen.add(id);
     const start = meta.start ?? (url.includes("huggingface") ? 6 : 0);
@@ -95,7 +97,7 @@ for (const smoothInput of [true, false])
         ),
     );
     const hold = [
-      198, 199, 213, 455, 474, 495, 546, 548, 549, 555, 556, 567, 568, 569, 553, 554, 557, 558, 560, 564, 565, 566,
+      198, 199, 213, 455, 474, 495, 499, 546, 548, 549, 555, 556, 567, 568, 569, 553, 554, 557, 558, 560, 564, 565, 566,
     ].includes(id);
     let candidates = [];
     for (let i = 0; i < points.length; i++) {
@@ -119,6 +121,7 @@ for (const smoothInput of [true, false])
         const seam = dist(flat[i], flat[j]);
         peak = Math.max(peak, seam);
         if (hold && ![198, 199].includes(id) && peak > 0.105) continue;
+        if (id === 606 && j - i < 18) continue;
         if (
           id === 444 &&
           !points.slice(i, j).some((p) => p && (p[4][1] + p[5][1]) / 2 > 0.75)
@@ -198,6 +201,33 @@ for (const smoothInput of [true, false])
       }
       let prev,
         ok = true;
+      // A dismount can resemble a pull-up if only elbow excursion is tested.
+      // Require sustained overhead contact on both sides of hanging exercises.
+      if ([499, 503, 509].includes(id) && frames.some((frame) =>
+        [0, 1].some((side) => frame[side + 4][1] < frame[side][1] - 0.035)
+      )) continue;
+      if (id === 499 && frames.some((frame) =>
+        [0, 1].some((side) => angle(frame[side], frame[side + 2], frame[side + 4]) < 135)
+      )) continue;
+      if (id === 509 && frames.some((frame) =>
+        [0, 1].some((side) => angle(frame[6 + side], frame[8 + side], frame[10 + side]) < 125)
+      )) continue;
+      if (id === 509 && !frames.some((frame) =>
+        [0, 1].every((side) => angle(frame[side], frame[6 + side], frame[8 + side]) < 110)
+      )) continue;
+      // Both the press and the tuck must be visible in an atomic push-up.
+      // Reject incomplete rowing strokes and isolated arm movements too.
+      if ([251, 498].includes(id) && ![0, 1].some((side) => {
+        const elbow = frames.map((p) => angle(p[side], p[side + 2], p[side + 4]));
+        const knee = frames.map((p) => angle(p[side + 6], p[side + 8], p[side + 10]));
+        return Math.max(...elbow) - Math.min(...elbow) > 45 &&
+          Math.max(...knee) - Math.min(...knee) > 45;
+      })) continue;
+      // Exclude standing setup and the partial return in the single-leg hinge.
+      if (id === 606 && ![0, 1].some((side) => {
+        const flexion = frames.map((p) => angle(p[side], p[side + 6], p[side + 8]));
+        return Math.min(...flexion) < 110 && Math.max(...flexion) > 155;
+      })) continue;
       const limits = [
         [180, 0],
         [180, 0],

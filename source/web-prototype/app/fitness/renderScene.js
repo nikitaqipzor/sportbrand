@@ -1,3 +1,6 @@
+import { waveRopes } from "./waveRopes.js";
+import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
+import { studioLights } from "./studioLights.js";
 import { createAthlete, loadAthlete, handleGrips } from "./athlete.js";
 export { loadAthlete };
 import * as T from "three";
@@ -97,10 +100,10 @@ export function mount(
     new T.MeshStandardMaterial({ color, metalness, roughness });
   const skin = material(0xc4ccd6),
     active = material(0xff542c),
-    dark = material(0x252f42),
-    iron = material(0x384152, 0.48),
+    dark = material(0x292d37),
+    iron = material(0x505460, 0.5, 0.4),
     silver = material(0xbac6d9, 0.55, 0.27),
-    rubber = material(0x141c29),
+    rubber = material(0x1f2229),
     accent = material(0xf97438);
   const muscle = (k) => (start.focus === k ? active : skin);
   function mesh(p, geo, m, x, y, z) {
@@ -116,7 +119,16 @@ export function mount(
     return o;
   }
   function box(p, m, x, y, z, w, h, d) {
-    return mesh(p, new T.BoxGeometry(w, h, d), m, x, y, z);
+    const pad = mesh(
+      p,
+      new RoundedBoxGeometry(w, h, d, 2, Math.min(0.016, h * 0.2)),
+      m,
+      x,
+      y,
+      z,
+    );
+    pad.castShadow = pad.receiveShadow = true;
+    return pad;
   }
   function roll(p, m, x, r, w) {
     const o = mesh(p, new T.CylinderGeometry(r, r, w, 56), m, x, 0, 0);
@@ -182,20 +194,7 @@ export function mount(
     geo.computeVertexNormals();
     return mesh(p, geo, patches.length ? tinted : m, 0, 0, 0);
   }
-  scene.add(new T.HemisphereLight(0xe2edff, 0x696782, 1.46));
-  for (const [x, y, z, c, s] of [
-    [3, 5, 3, 0xfff6eb, 2.05],
-    [-2, 2, -3, 0xb0cfff, 3],
-    [1, 1, -4, 0xffbb96, 1.2],
-  ]) {
-    const light = new T.DirectionalLight(c, s);
-    light.position.set(x, y, z);
-    scene.add(light);
-  }
-  const grid = new T.GridHelper(5, 20, 0x596576, 0x465166);
-  grid.material.transparent = true;
-  grid.material.opacity = 0.14;
-  scene.add(grid);
+  const studio = studioLights(scene, renderer, !!data);
   // Soft projected contact shadows are small and independent of GPU shadow support.
   const pixels = new Uint8Array(64 * 64 * 4);
   for (let j = 0; j < 64; j++)
@@ -536,7 +535,7 @@ export function mount(
       (id === 349 && s < 0) ||
       [
         106, 465, 466, 467, 468, 469, 470, 198, 199, 200, 201, 202, 209, 210,
-        295, 472, 230, 231, 232, 476, 497, 498, 614,
+        295, 472, 230, 231, 232, 476, 498, 614,
       ].includes(id) ||
       (id >= 708 && id <= 783);
     oval(grip, skin, 0, -0.008, 0, 0.048, openPalm ? 0.023 : 0.041, 0.043);
@@ -565,9 +564,17 @@ export function mount(
     ? createAthlete(
         data,
         start.focus,
-        start.bar || start.db || (id >= 618 && id <= 627) || [349, 503, 504, 505].includes(id)
+        start.bar ||
+          start.db ||
+          (id >= 618 && id <= 627) ||
+          [349, 503, 504, 505].includes(id)
           ? true
-          : handleGrips([start, samplePose(0.25), samplePose(0.5), samplePose(0.75)]),
+          : handleGrips([
+              start,
+              samplePose(0.25),
+              samplePose(0.5),
+              samplePose(0.75),
+            ]),
         id,
       )
     : null;
@@ -576,6 +583,7 @@ export function mount(
     for (const side of sides)
       for (const key of ["shin", "thigh", "fore", "upper", "foot"])
         side[key].visible = false;
+    athlete.mesh.castShadow = athlete.mesh.receiveShadow = true;
     scene.add(athlete.mesh);
   }
   const bar = group(scene);
@@ -614,16 +622,44 @@ export function mount(
   for (const o of plates) o.userData.solid = o.material;
 
   const palette = new Map();
-  const props = (start.props || []).map(({ type, color = 0x738197 }) => {
-    if (!palette.has(color)) palette.set(color, material(color, 0.18));
-    const geo =
-      type === "rod"
-        ? new T.CylinderGeometry(1, 1, 1, 16)
-        : type === "ball"
-          ? sphere
-          : new T.BoxGeometry();
-    return mesh(scene, geo, palette.get(color), 0, 0, 0);
-  });
+  const ropes =
+    id >= 618 && id <= 627 && start.props?.length === 36
+      ? waveRopes(scene)
+      : null;
+  if (ropes) {
+    for (const end of [start.props[17].b, start.props[35].b]) {
+      const [x, y, z] = end;
+      box(scene, iron, x, y / 2, z, 0.105, y, 0.115);
+      box(scene, rubber, x, 0.007, z, 0.14, 0.014, 0.15);
+      const ring = mesh(
+        scene,
+        new T.TorusGeometry(0.041, 0.012, 10, 24),
+        silver,
+        x,
+        y,
+        z,
+      );
+      ring.castShadow = true;
+    }
+  }
+  const props = (ropes ? [] : start.props || []).map(
+    ({ type, color = 0x738197, size }) => {
+      if (!palette.has(color)) palette.set(color, material(color, 0.18));
+      const geo =
+        type === "rod"
+          ? new T.CylinderGeometry(1, 1, 1, 16)
+          : type === "ball"
+            ? sphere
+            : new RoundedBoxGeometry(
+                ...size,
+                1,
+                Math.min(0.015, 0.22 * Math.min(...size)),
+              );
+      return mesh(scene, geo, palette.get(color), 0, 0, 0);
+    },
+  );
+  for (const part of [...bar.children, ...props])
+    part.castShadow = part.receiveShadow = true;
   const points = [];
   function sample(a, r = 0.09) {
     points.push([V(...a), r]);
@@ -653,11 +689,19 @@ export function mount(
         sample(o.a, o.r);
         sample(o.b, o.r);
       } else if (o.type === "box") {
-        for (const sign of [-1, 1])
+        const rot = new T.Euler(o.pitch || 0, o.yaw || 0, o.roll || 0);
+        for (let mask = 0; mask < 8; mask++) {
+          const corner = V(
+            ...o.size.map((d, j) => d * (mask & (1 << j) ? 0.5 : -0.5)),
+          );
           sample(
-            o.at.map((x, j) => x + (sign * o.size[j]) / 2),
+            corner
+              .applyEuler(rot)
+              .add(V(...o.at))
+              .toArray(),
             0.02,
           );
+        }
       } else sample(o.at, o.r);
     }
   }
@@ -689,7 +733,16 @@ export function mount(
     rangeY = bounds(up);
   }
   let lastTime;
-  function draw(time, az, el, zoom, show, detail = false, duration = 4200) {
+  function draw(
+    time,
+    az,
+    el,
+    zoom,
+    show,
+    detail = false,
+    duration = 4200,
+    muscleMode = 2,
+  ) {
     const gap = Math.abs(time - (lastTime ?? time));
     const dt = (Math.min(gap, 1 - gap) * duration) / 1000;
     lastTime = time;
@@ -746,8 +799,22 @@ export function mount(
       );
       const toeAxis = V(0, 0, 1).applyQuaternion(foot.quaternion);
       const flexCos = thighAxis.dot(tibia);
-      orient(thigh, hip, knee, kneeGuide(thighAxis, quad, toeAxis, flexCos), front, dt);
-      orient(shin, knee, ankle, kneeGuide(tibia, shinFront, toeAxis, flexCos), front, dt);
+      orient(
+        thigh,
+        hip,
+        knee,
+        kneeGuide(thighAxis, quad, toeAxis, flexCos),
+        front,
+        dt,
+      );
+      orient(
+        shin,
+        knee,
+        ankle,
+        kneeGuide(tibia, shinFront, toeAxis, flexCos),
+        front,
+        dt,
+      );
       orient(upper, shoulder, elbow, biceps, front, dt);
       const foreDir = V(...hand)
         .sub(V(...elbow))
@@ -778,7 +845,8 @@ export function mount(
       );
       sole.rotation.z = s * (q.footYaw || 0);
       const lowPoint = ankle[1] + Math.min(-0.04 * toeAxis.y, 0.19 * toeAxis.y);
-      sole.material.opacity = 0.64 * (1 - T.MathUtils.smoothstep(lowPoint, 0.065, 0.25));
+      sole.material.opacity =
+        0.64 * (1 - T.MathUtils.smoothstep(lowPoint, 0.065, 0.25));
       arch.position.y = (q.arch ?? p.arch ?? 0) * 0.019;
       toes.forEach(
         (toe, i) =>
@@ -786,8 +854,8 @@ export function mount(
             ? (q.toe ?? p.toe ?? 0)
             : (q.bigToe ?? p.bigToe ?? 0)),
       );
-
     }
+    ropes?.update(p.props);
     for (let i = 0; i < props.length; i++) {
       const o = props[i],
         info = p.props[i];
@@ -800,8 +868,10 @@ export function mount(
         o.quaternion.setFromUnitVectors(Y, d.normalize());
       } else {
         o.position.fromArray(info.at);
-        if (info.type === "box") o.scale.fromArray(info.size);
-        else o.scale.setScalar(info.r);
+        if (info.type === "box") {
+          const [x, y, z] = start.props[i].size;
+          o.scale.set(info.size[0] / x, info.size[1] / y, info.size[2] / z);
+        } else o.scale.setScalar(info.r);
         o.rotation.set(info.pitch || 0, info.yaw || 0, info.roll || 0);
       }
     }
@@ -846,7 +916,11 @@ export function mount(
       );
     camera.lookAt(center);
     camera.updateProjectionMatrix();
-    athlete?.animate(p, sides);
+    if (athlete) {
+      athlete.intensity.value = muscleMode;
+      athlete.animate(p, sides);
+    }
+    studio.rotate(az);
     renderer.render(scene, camera);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, w, h);
@@ -858,14 +932,14 @@ export function mount(
       return [((1 + v.x) * w) / 2, ((1 - v.y) * h) / 2];
     };
     const nodes = [hand, elbow, shoulder, hip, knee, ankle].map(project);
-    ctx.strokeStyle = "white";
-    ctx.lineWidth = 1.45;
+    ctx.strokeStyle = "rgba(255,255,255,0.74)";
+    ctx.lineWidth = 1.25;
     ctx.beginPath();
     nodes.forEach((q) => ctx.lineTo(...q));
     ctx.stroke();
     for (const q of nodes) {
       ctx.beginPath();
-      ctx.arc(...q, 3.6, 0, Math.PI * 2);
+      ctx.arc(...q, 3.1, 0, Math.PI * 2);
       ctx.fillStyle = "#ff652c";
       ctx.fill();
       ctx.stroke();
@@ -910,7 +984,8 @@ export function mount(
     dispose() {
       athlete?.dispose();
       scene.traverse((o) => o.geometry?.dispose());
-      grid.material.dispose();
+      studio.dispose();
+      ropes?.dispose();
       blobs.forEach((m) => m.dispose());
       falloff.dispose();
       cuff.dispose();

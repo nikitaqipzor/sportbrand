@@ -57,7 +57,7 @@ export function core(id, t, k) {
     kneel = is(90, 92, 155, 237, 239, 240),
     half = is(155, 239),
     bear = is(211, 212, 477),
-    low = is(198, 203, 204, 208, 384, 385, 474, 495, 496),
+    low = is(198, 203, 204, 208, 384, 385, 474, 495, 496, 497),
     trx = is(495, 496, 497, 498),
     onBall = is(208, 384, 385),
     onFeet = is(381, 382, 386),
@@ -133,6 +133,13 @@ export function core(id, t, k) {
       pitch += 0.38 * u;
     }
     if (is(204, 496)) z = 0.081 * s;
+    if (id === 497) {
+      // Pivot around the shoulder above the planted elbow. The pelvis
+      // lifts as both knees move in, leaving space for the shins.
+      pitch = H - 0.035 + 0.62 * u;
+      y = 0.363 - 0.526 * cos(pitch);
+      z = 0.5 - 0.526 * sin(pitch);
+    }
     if (onBall) y = 0.593;
     if (is(374, 375, 612)) y = 0.565;
     if (id === 498) {
@@ -549,15 +556,20 @@ export function core(id, t, k) {
       const toeHeight = 0.211;
       const legY = onFeet ? 0.545 : trx ? 0.31 :
         toeHeight + 0.045 * Math.max(0, 2 * tuck - 1) ** 2;
-      stance(
-        [
-          0.141,
-          legY,
-          id === 206 ? -0.61 :
-            -sqrt(Math.max(0.02, 0.875 ** 2 - (y - legY) ** 2)) + 0.62 * tuck,
-        ],
-        [id === 232 ? 0.05 - 0.94 * tuck : 0.05, -1, 1.35],
-      );
+      const legZ = id === 206 ? -0.61 :
+        -sqrt(Math.max(0.02, 0.875 ** 2 - (y - legY) ** 2)) + 0.62 * tuck;
+      let target = [0.141, legY, legZ];
+      if (trx) {
+        // The feet trace an arc around the bar. Calibrate the strap length
+        // at rest, including the different hip height for the push-up.
+        const restY = id === 498 ? 0.518 : 0.28;
+        const restZ = 0.97 - sqrt(0.875 ** 2 - (restY - legY) ** 2);
+        const length2 = id === 497 ? 1.412 ** 2 : (1.72 - legY) ** 2 + restZ ** 2;
+        // In a body saw both feet travel with the pelvis.
+        const forward = id === 497 ? 0.066 + 0.658 * tuck : 0.97 + legZ + z;
+        target = [0.141, 1.72 - sqrt(length2 - forward ** 2), -0.97 + forward];
+      }
+      stance(target, [id === 232 ? 0.05 - 0.94 * tuck : 0.05, -1, 1.35]);
       foot = 1.1;
       if (bear) {
         const stride = id === 211 ? 0 : id === 477 ? 0.18 : 0.15;
@@ -580,7 +592,10 @@ export function core(id, t, k) {
         const lift = start + (-1.99 - start) * u;
         leg(lift, lift);
       }
-      if (low) {
+      if (id === 497) {
+        elbow = link(shoulder, [0, -1, 0], 0.315);
+        hand = link(elbow, [-0.315, 0.026, 1], 0.35);
+      } else if (low) {
         elbow = link(
           shoulder,
           [
@@ -791,7 +806,8 @@ export function core(id, t, k) {
       0.009,
       0x44aab9,
     );
-  if (trx)
+  if (trx) {
+    rod([-0.5, 1.72, -0.97], [0.5, 1.72, -0.97], 0.028, 0x526279);
     for (const sign of [-1, 1]) {
       const a = sign === 1 ? main.ankle : other.ankle;
       rod(
@@ -800,7 +816,11 @@ export function core(id, t, k) {
         0.015,
         0xf2ac37,
       );
+      const x = sign * 0.48;
+      rod([x, 0.03, -0.97], [x, 1.72, -0.97], 0.032, 0x354357);
+      rod([x, 0.03, -1.21], [x, 0.03, -0.49], 0.03, 0x354357);
     }
+  }
   const pad = (at, size, pitch = 0) =>
     props.push({ type: "box", at, size, pitch, color: 0x36485e });
   if (is(581, 582)) pad([0, 1, id === 581 ? 0.245 : -0.225], [0.84, 2, 0.036]);

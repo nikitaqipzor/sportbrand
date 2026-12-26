@@ -56,6 +56,12 @@ export function lower(id, t, pattern) {
     db = false;
   let legs, arms, gear;
   const standing = (p) => p.place(0.168, 0.092, 0);
+  // The athlete holds the two vertical horns of one bell. The ball hangs
+  // plumb, so its clearance from the chest changes with torso pitch.
+  const goblet = is(327, 330, 331, 332, 333);
+  const hornWidth = 0.092;
+  const holdBell = (p) =>
+    p.reach(hornWidth, 0.474, 0.273 - 0.09 * sin(pitch), [0.34, -1, -0.54]);
   const relaxed = (p) => p.arm(0.04, 0.18, 0.125);
   const rack = (p) => p.reach(0.281, 0.59, 0.141, [0.2, 0, 1]);
   const back = (p) => p.reach(0.425, 0.566, -0.104, [0.3, -1, -0.42]);
@@ -177,8 +183,7 @@ export function lower(id, t, pattern) {
     else if (front) arms = rack;
     else if (is(275, 538)) arms = (p) => p.to([0.176, 0.15, 0.123]);
     else if (is(489, 490)) arms = (p) => p.arm(1.58, 1.83);
-    else if (is(327, 418, 636, 649, 650))
-      arms = (p) => p.reach(0.088, 0.47, 0.24);
+    else if (goblet) arms = holdBell;
     else arms = (p) => p.arm(0.16 + 1.32 * f, 0.28 + 1.31 * f);
     if (id === 429) block(0.357, -0.41);
   } else if (kind("lunge", "step")) {
@@ -289,9 +294,9 @@ export function lower(id, t, pattern) {
           : p.to([0.255, 0.056, 0.54]);
     else if (is(271, 178, 369, 523))
       arms = id === 369 ? (p) => p.reach(0.093, 1.16, 0.119) : overhead;
-    else if (is(330, 331, 333, 642, 651, 370))
-      arms = (p) =>
-        p.reach(0.097 + p.s * (id === 370 ? 0.186 * u : 0), 0.451, 0.24);
+    else if (goblet) arms = holdBell;
+    else if (id === 370)
+      arms = (p) => p.reach(0.097 + p.s * 0.186 * u, 0.451, 0.24);
     else if (is(491, 492)) arms = (p) => p.arm(1.49, 1.85);
     else if (is(177)) arms = (p) => p.reach(0.34, 0.47, 0.47);
     else arms = (p) => p.arm(p.s * 0.47 * f, 0.6 + p.s * 0.54 * f);
@@ -307,10 +312,7 @@ export function lower(id, t, pattern) {
     else if (id === 130) arms = (p) => p.reach(0.07, 0.395, 0.249);
     else if (id === 189) arms = (p) => p.arm(1.49, 1.55, 0.32);
     else if (id === 272) arms = (p) => p.reach(0.062, 0.48, 0.169);
-    else
-      arms = is(332, 652)
-        ? (p) => p.reach(0.092, 0.448, 0.218)
-        : (p) => p.arm(1.5, 1.57);
+    else arms = goblet ? holdBell : (p) => p.arm(1.5, 1.57);
   } else if (kind("legpress")) {
     const f = id === 85 ? 0.16 : u,
       w = id === 58 ? 0.092 : 0.18;
@@ -320,6 +322,15 @@ export function lower(id, t, pattern) {
     const run = 0.846 - 0.351 * f,
       theta = id === 57 ? 0.876 : 0.726;
     const footpos = [0, y + run * sin(theta), z + run * cos(theta)];
+    const calf = id === 85 ? 0.42 * u : 0;
+    // Project the skinned sole, then the ball of the foot and the toe,
+    // onto the carriage travel axis as the ankle plantarflexes.
+    const contact = max(
+      0.0868 * cos(calf) + 0.1002 * sin(calf),
+      0.0856 * cos(calf) + 0.1735 * sin(calf),
+      0.0843 * cos(calf) + 0.1864 * sin(calf),
+      0.0824 * cos(calf) + 0.1921 * sin(calf),
+    );
     legs = (p) =>
       id === 59 && p.s < 0
         ? p.place(0.172, 0.092, 0.128)
@@ -327,7 +338,7 @@ export function lower(id, t, pattern) {
             w,
             footpos[1],
             footpos[2],
-            theta - PI / 2 + (id === 85 ? 0.42 * u : 0),
+            -PI / 2 - theta + calf,
             [0.21, 1, -1],
           );
     arms = (p) => p.reach(0.295, 0.076, 0.235);
@@ -337,13 +348,30 @@ export function lower(id, t, pattern) {
       add(
         footpos,
         [0, sin(theta), cos(theta)],
-        0.12 + (id === 85 ? 0.071 * u : 0),
+        contact + 0.03,
       ),
       [0.59, 0.5, 0.06],
       -theta,
     );
-    for (const s of [-1, 1])
-      rod([s * 0.315, 0.05, -0.52], [s * 0.315, 1.16, 0.73], 0.024);
+    for (const sign of [-1, 1]) {
+      const axis = [0, sin(theta), cos(theta)];
+      const rail = [sign * 0.32, y - 0.16 * cos(theta), z + 0.16 * sin(theta)];
+      rod(rail, add(rail, axis, 1.1), 0.023);
+      rod([rail[0], 0.022, rail[2]], rail, 0.023);
+      const support = add(rail, axis, 1.042);
+      rod([support[0], 0.022, support[2]], support, 0.024);
+      rod([rail[0], 0.022, z - 0.38], [support[0], 0.022, support[2]], 0.021);
+      rod([rail[0], 0.022, z - 0.38], [0.193 * sign, 0.19, z], 0.023);
+      const slide = add(rail, axis, run + contact + 0.03);
+      rod(slide, add(slide, [-sign * 0.06, 0, 0]), 0.024);
+    }
+    gear = (p, q) => {
+      for (const handle of [p.hand, mirrored(q.hand)]) {
+        const rear = add(handle, [0, 0, -0.08]);
+        rod(rear, add(handle, [0, 0, 0.08]), 0.017, pad);
+        rod(rear, [Math.sign(handle[0]) * 0.211, 0.19, z], 0.015);
+      }
+    };
     if (id === 85) focus = "calf";
   } else if (
     (kind("extend", "legcurl", "spread") && id !== 147) ||
@@ -946,19 +974,24 @@ export function lower(id, t, pattern) {
     rod(midpoint, [0, 0.035, 1.638], 0.028);
     ball(midpoint, 0.107);
   }
-  if (
+  if (goblet) {
+    const top = add(midpoint, [0, 0.074, 0]);
+    const bottom = add(midpoint, [0, -0.132, 0]);
+    ball(bottom, 0.101, pad);
+    line(top, hornWidth, 0.016);
+    for (const sign of [1, -1]) {
+      const base = add(midpoint, [sign * hornWidth, -0.062, 0]);
+      rod(base, add(top, [sign * hornWidth, 0, 0]), 0.016);
+      rod(base, add(bottom, [sign * 0.05, 0.044, 0]), 0.016);
+    }
+  } else if (
     is(
       323,
       324,
       325,
       326,
-      327,
       328,
       329,
-      330,
-      331,
-      332,
-      333,
       334,
       335,
       336,
