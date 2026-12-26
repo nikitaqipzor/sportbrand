@@ -1,0 +1,12 @@
+url: http://127.0.0.1:5173/?qa=maestro#3d-627
+---
+- launchApp
+- extendedWaitUntil:
+    visible: ".*MediaPipe.*"
+    timeout: 30000
+- assertVisible: ".*[Кк]анат.*|.*[Вв]олн.*|.*alternating waves.*"
+- tapOn: "Сравнить со схемой"
+- assertVisible: "Расчётная анимация"
+- tapOn: "Показать захват движения"
+- assertVisible: ".*MediaPipe.*"
+- takeScreenshot: athletica-motion
