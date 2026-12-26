@@ -1,3 +1,5 @@
+import Studio from "./Studio";
+import { hasScene } from "./poses.mjs";
 import { useState, useRef, useEffect } from "react";
 import { Play, Pause, RotateCcw, ExternalLink } from "lucide-react";
 import guides from "../../scripts/technique/guides.json";
@@ -29,14 +31,22 @@ function clipLabels(id) {
 const phases = ["Старт", "Движение", "Возврат"];
 
 export function Motion({ id, name }) {
-  if (id !== 19) return <Film id={id} name={name} />;
+  const film = <Film id={id} name={name} />;
   return (
     <>
-      <Film id={id} name={name} />
-      <details className="disclose">
-        <summary>Сравнить положения на фото</summary>
-        <RowStudy id={id} />
-      </details>
+      {hasScene(id) ? (
+        <Studio key={id} id={id} name={name}>
+          {film}
+        </Studio>
+      ) : (
+        film
+      )}
+      {id === 19 && (
+        <details className="disclose">
+          <summary>Сравнить положения на фото</summary>
+          <RowStudy id={id} />
+        </details>
+      )}
     </>
   );
 }

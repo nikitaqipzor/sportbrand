@@ -74,3 +74,15 @@
 @media(max-width:430px){.phone-shell{height:calc(100dvh - 62px);aspect-ratio:auto}.phone-screen{padding-bottom:calc(30px + env(safe-area-inset-bottom))}.phone-screen.has-nav{padding-bottom:calc(102px + env(safe-area-inset-bottom))}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
 @media(forced-colors:active){button,[role=button],.selected,.active{outline:1px solid ButtonText}.factor-dot,.zone-mark,.shot{forced-color-adjust:none}}
+.model3d{background:radial-gradient(ellipse at 50% 48%,#202b3b,#090e17 74%);color:#f5f8ff;border-radius:22px;overflow:hidden}
+.modelstage{position:relative;height:clamp(275px,48vh,435px);touch-action:none;cursor:grab;display:grid;place-items:center}
+.modelstage canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.modelbar{display:flex;gap:5px;align-items:center;padding:4px 10px}
+.modelbar input{flex:1;min-width:0;accent-color:#ff804b}
+.model3d button{border:1px solid #ffffff24;background:#ffffff0c;border-radius:12px;color:inherit;font:600 12px system-ui;min-height:35px;padding:7px 9px;display:grid;place-items:center}
+.model3d button:hover,.model3d button[aria-pressed=true]{background:#ff783525;border-color:#ff905c;color:#ffab80}
+.model3d.modelwide{position:fixed;inset:0;z-index:10000;border-radius:0;display:flex;flex-direction:column;overflow:auto;background:radial-gradient(ellipse at center,#202b3b,#090e17 76%);padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+.modelwide .modelstage{flex:1;min-height:160px}
+.modelwide .modelbar{width:min(100%,720px);margin:auto}
+body:has(.modelwide){overflow:hidden}
+@media(max-width:420px){.model3d button{font-size:11px;padding:6px}.model3d strong{max-width:38%}}

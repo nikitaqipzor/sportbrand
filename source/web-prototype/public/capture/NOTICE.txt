@@ -1,0 +1,12 @@
+MediaPipe Tasks Vision WASM
+Copyright The MediaPipe Authors. Apache License 2.0, see LICENSE.txt.
+The four vision_wasm_internal and vision_wasm_nosimd_internal files are unmodified
+copies of the wasm folder of @mediapipe/tasks-vision 0.10.22-rc.20250304.
+https://github.com/google-ai-edge/mediapipe
+https://www.npmjs.com/package/@mediapipe/tasks-vision/v/0.10.22-rc.20250304
+
+MediaPipe Pose Landmarker Lite float16, revision 1, from Google.
+Source and model card
+https://ai.google.dev/edge/mediapipe/solutions/vision/pose_landmarker
+https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task
+SHA-256 59929E1D1EE95287735DDD833B19CF4AC46D29BC7AFDDBBF6753C459690D574A

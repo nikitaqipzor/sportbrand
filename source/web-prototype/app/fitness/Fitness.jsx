@@ -133,8 +133,10 @@ export default function Fitness() {
         catalog.installCustom(s.custom);
         if (snapshot && !recover) stored.current = s;
         set(s);
-        if (window.location.hash === "#row") {
-          setItem(19);
+        const hash=window.location.hash;
+        const demoId={"#row":19,"#bench":439,"#squat":426}[hash] || Number(/^#3d-(\d+)$/.exec(hash)?.[1]);
+        if (demoId>=1&&demoId<=918) {
+          setItem(demoId);
           setPage("exercise");
           route.current = [{ page: "library", scroll: 0 }];
           window.history.replaceState(
@@ -142,8 +144,8 @@ export default function Fitness() {
             "",
             window.location.pathname + window.location.search,
           );
-        } else if (window.location.hash === "#videos") {
-          setFilters({ ...freshFilters(), video: true });
+        } else if (hash === "#videos" || hash === "#3d" || hash === "#mocap" || hash === "#videopose") {
+          setFilters({ ...freshFilters(), video: hash==="#videos", model: hash==="#3d", recorded: hash==="#videopose" ? "video" : hash==="#mocap" });
           setPage("catalog");
           route.current = [{ page: "library", scroll: 0 }];
           window.history.replaceState(

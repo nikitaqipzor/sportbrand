@@ -31,6 +31,10 @@ const derive = (password, salt) =>
     maxmem: 192 * 1024 ** 2,
   });
 const types = {
+  ".md": "text/plain; charset=utf-8",
+  ".txt": "text/plain; charset=utf-8",
+  ".wasm":"application/wasm",
+  ".task":"application/octet-stream",
   ".html": "text/html; charset=utf-8",
   ".js": "text/javascript",
   ".css": "text/css",

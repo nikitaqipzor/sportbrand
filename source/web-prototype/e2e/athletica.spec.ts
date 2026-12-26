@@ -279,6 +279,11 @@ test('technique videos across all sports: playback, slow mode and offline replay
     await page.getByLabel('Поиск по всей библиотеке').fill(String(id))
     await click(page,'Найти')
     await page.locator('.exercise-open').click()
+    const model=page.locator('.model3d')
+    if(await model.count()){
+      await expect(model.getByText('Загрузка 3D…')).toHaveCount(0)
+      if(await model.count())await page.getByText('Открыть видео со схемой').click()
+    }
     const video=page.locator('video')
     await expect(video).toHaveAttribute('src','/technique/'+id+'.mp4')
     await click(page,'Смотреть')
@@ -290,4 +295,130 @@ test('technique videos across all sports: playback, slow mode and offline replay
     if(id===918)await context.setOffline(true)
   }
   await context.setOffline(false)
+})
+
+test('3D exercise on mobile: controls, full viewport, catalog and offline',async({page,context})=>{
+  await page.setViewportSize({width:390,height:844})
+  await demo(page)
+  await page.evaluate(async()=>{await navigator.serviceWorker.ready})
+  await page.goto('/?demo=squat#3d-426')
+  const stage=page.locator('.modelstage')
+  await expect(stage).toBeVisible()
+  await expect(stage.getByText('Загрузка 3D…')).toHaveCount(0)
+  await click(page,'Пауза 3D')
+  await click(page,'1×')
+  await expect(button(page,'0.5×')).toBeVisible()
+  await click(page,'Развернуть 3D')
+  const panel=page.locator('.modelwide')
+  await expect(panel).toBeVisible()
+  await expect.poll(async()=>Math.round((await panel.boundingBox())?.height||0)).toBe(844)
+  await click(page,'Сзади')
+  await click(page,'Углы суставов')
+  await expect(button(page,'Углы суставов')).toHaveAttribute('aria-pressed','false')
+  await page.keyboard.press('Escape')
+  await expect(panel).toHaveCount(0)
+  await click(page,'Запустить 3D')
+  await page.goto('/?demo=library#3d')
+  await expect(page.getByText('Найдено: 918')).toBeVisible()
+  await context.setOffline(true)
+  await page.goto('/#3d-859')
+  await expect(stage).toBeVisible()
+  await expect(stage.getByText('Загрузка 3D…')).toHaveCount(0)
+  await expect(button(page,'Пауза 3D')).toBeVisible()
+  await context.setOffline(false)
+})
+
+test('3D movement gallery covers each sport and close-up articulation',async({page},info)=>{
+  await demo(page)
+  for (const id of [426,439,210,682,744,812,859,498,217,349]){
+    await page.goto('/?check='+id+'#3d-'+id)
+    const stage=page.locator('.modelstage')
+    await expect(stage).toBeVisible()
+    await expect(stage.getByText('Загрузка 3D…')).toHaveCount(0)
+    await click(page,'Пауза 3D')
+    const timeline=page.getByRole('slider',{name:'Фаза движения'})
+    await timeline.click({position:{x:Math.round((await timeline.boundingBox())!.width*.47),y:5}})
+    await expect(button(page,'Запустить 3D')).toBeVisible()
+    await stage.screenshot({path:info.outputPath('pose-'+id+'.png')})
+  }
+})
+
+test('get-up support phases',async({page},info)=>{
+  await demo(page)
+  await page.goto('/?review=getup#3d-349')
+  const stage=page.locator('.modelstage')
+  await expect(stage).toBeVisible()
+  await expect(stage.getByText('Загрузка 3D…')).toHaveCount(0)
+  await click(page,'Пауза 3D')
+  await click(page,'Углы суставов')
+  const timeline=page.getByRole('slider',{name:'Фаза движения'})
+  for(const percent of [1,16,25,33,42,50]){
+    await timeline.click({position:{x:Math.round((await timeline.boundingBox())!.width*percent/100),y:5}})
+    await stage.screenshot({path:info.outputPath('support-'+percent+'.png')})
+  }
+})
+
+test('OptiTrack library and anatomical skin work with both sources',async({page},info)=>{
+  await demo(page)
+  await page.goto('/?measured=1#mocap')
+  await expect(page.getByText('Найдено: 5',{exact:true})).toBeVisible()
+  for (const id of [454,249,283,274,539]){
+    await page.goto('/?measured='+id+'#3d-'+id)
+    await expect(page.getByText(/Анатомическая модель/).first()).toBeVisible()
+    await click(page,'Пауза 3D')
+    await page.getByRole('slider',{name:'Фаза движения'}).press('End')
+    const timeline=page.getByRole('slider',{name:'Фаза движения'})
+    await timeline.click({position:{x:Math.round((await timeline.boundingBox())!.width*.47),y:5}})
+    await page.locator('.modelstage').screenshot({path:info.outputPath('actual-'+id+'.png')})
+    await click(page,'Сравнить со схемой')
+    await expect(page.getByText('Расчётная анимация')).toBeVisible()
+    await click(page,'Показать захват движения')
+    await expect(page.getByText('Захват движения · OptiTrack')).toBeVisible()
+  }
+})
+
+test('Video motion library shows sources, playback and comparison', async ({page},info)=>{
+  await demo(page)
+  await page.goto('/?library=video#videopose')
+  const filter=page.getByRole('button',{name:/Захват по видео · [0-9]+/})
+  await expect(filter).toHaveAttribute('aria-pressed','true')
+  const count=Number((await filter.innerText()).split('·').pop())
+  expect(count).toBeGreaterThan(0)
+  await expect(page.getByText('Найдено: '+count,{exact:true})).toBeVisible()
+  for(const id of [327,412,467,428,193,439,8,334]){
+    await page.goto('/?capture='+id+'#3d-'+id)
+    await expect(page.getByText(/Захват по видео · MediaPipe/)).toBeVisible()
+    await expect(page.getByRole('link',{name:'Исходное видео'})).toHaveAttribute('href',/^https:/)
+    await expect(page.getByText(/Анатомическая модель/).first()).toBeVisible()
+    await click(page,'Пауза 3D')
+    const timeline=page.getByRole('slider',{name:'Фаза движения'})
+    await timeline.click({position:{x:Math.round((await timeline.boundingBox())!.width*.47),y:5}})
+    await page.locator('.modelstage').screenshot({path:info.outputPath('motion-'+id+'.png')})
+    await click(page,'Без коррекции')
+    await expect(page.getByText(/Поза с одной камеры/)).toBeVisible()
+    await click(page,'Вернуть коррекцию')
+    await click(page,'Сравнить со схемой')
+    await expect(page.getByText('Расчётная анимация')).toBeVisible()
+    await click(page,'Показать захват движения')
+    await expect(page.getByText(/Захват по видео · MediaPipe/)).toBeVisible()
+  }
+})
+
+test('New camera views and partial recordings identify their source', async ({page})=>{
+  await demo(page)
+  for(const id of [1,3,32,348,357,480,637,465]){
+    await page.goto('/?expanded='+id+'#3d-'+id)
+    await expect(page.getByText(/Анатомическая модель/).first()).toBeVisible()
+    await expect(page.getByText(/Захват по видео · MediaPipe/)).toBeVisible()
+    if([1,3,32].includes(id)){
+      await expect(page.getByText(/По видео восстановлены движения рук/)).toBeVisible()
+      await expect(button(page,'Без коррекции')).toHaveCount(0)
+    }else{
+      await expect(button(page,'Без коррекции')).toBeVisible()
+    }
+    await click(page,'Сравнить со схемой')
+    await expect(page.getByText('Расчётная анимация')).toBeVisible()
+    await click(page,'Показать захват движения')
+    await expect(page.getByRole('link',{name:'Исходное видео'})).toBeVisible()
+  }
 })

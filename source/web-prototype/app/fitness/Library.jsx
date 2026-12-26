@@ -1,3 +1,5 @@
+import {videoIDs,recordedIDs} from "./recordings.mjs";
+import {hasScene} from "./poses.mjs";
 import {CustomExercises,Trend} from './CustomExercises';
 import {useState,useMemo} from 'react';
 import {Search, X, SlidersHorizontal, Bookmark, Clock3, LibraryBig, Check, ChevronRight, Repeat2, HeartPulse, Clock4, Layers, Frown, CircleMinus, Flame, Play} from 'lucide-react';
@@ -30,8 +32,8 @@ function Select({label,options,onChange,value,all='Все'}){
 }
 export function Catalog({filters:f,setFilters,prefs,favorites,recents,toggle,onOpen,context}){
  const update=delta=>setFilters({...f,limit:24,...delta});
- const ids=useMemo(()=>search({...f,ids:f.mode==='fav'?favorites:f.mode==='recent'?recents:null}).filter(i=>!f.video||guided(i)).filter(i=>!f.own||get(i).sport!=='gym'||prefs.gear.includes(get(i).gear)),[f,prefs.gear,favorites,recents]);
- const rows=useMemo(()=>{const map=new Map();for(const id of ids){const key=f.mode==='all'&&!f.video?get(id).family:id;if(!map.has(key))map.set(key,[]);map.get(key).push(id)}return Array.from(map.values())},[ids,f.mode,f.video]);
+ const ids=useMemo(()=>search({...f,ids:f.mode==='fav'?favorites:f.mode==='recent'?recents:null}).filter(i=>!f.recorded||(f.recorded==="video"?videoIDs:recordedIDs).includes(i)).filter(i=>!f.model||hasScene(i)).filter(i=>!f.video||guided(i)).filter(i=>!f.own||get(i).sport!=='gym'||prefs.gear.includes(get(i).gear)),[f,prefs.gear,favorites,recents]);
+ const rows=useMemo(()=>{const map=new Map();for(const id of ids){const key=f.mode==='all'&&!f.recorded&&!f.model&&!f.video?get(id).family:id;if(!map.has(key))map.set(key,[]);map.get(key).push(id)}return Array.from(map.values())},[ids,f.mode,f.video,f.model,f.recorded]);
  const selectSport=s=>update({sport:s,zone:'',gear:'',section:0,own:false});
  const chips={zone:zoneNames[f.zone],gear:gearNames[f.gear],level:f.level,section:sections[f.section],own:f.own?'Мой инвентарь':''};
  const active=Object.entries(chips).filter(([,v])=>v);
@@ -40,7 +42,7 @@ export function Catalog({filters:f,setFilters,prefs,favorites,recents,toggle,onO
  {context&&<div className="notebox">{context}</div>}
  <div className="library-top"><label className="searchbox"><Search/><input type="text" value={f.q} onChange={e=>update({q:e.target.value})} placeholder="Название, мышца или инвентарь" aria-label="Поиск упражнений"/>{f.q&&<button className="iconbtn" aria-label="Очистить поиск" onClick={()=>update({q:''})}><X/></button>}</label>
  <button className={'btn '+(f.expanded?'':'soft')} aria-expanded={!!f.expanded} onClick={()=>update({expanded:!f.expanded})}><SlidersHorizontal size={18}/> Фильтры {active.length||''}</button></div>
- <div className="wrap"><button className={'pill '+(f.video?'on':'')} aria-pressed={!!f.video} onClick={()=>update({video:!f.video})}><Play size={15}/>С видео</button>{[['','Все виды'],...sports].map(([k,v])=><button key={k} className={'pill '+(f.sport===k?'on':'')} onClick={()=>selectSport(k)}>{v}</button>)}</div>
+ <div className="wrap"><button className={'pill '+(f.video?'on':'')} aria-pressed={!!f.video} onClick={()=>update({video:!f.video})}><Play size={15}/>С видео</button><button className={'pill '+(f.model?'on':'')} aria-pressed={!!f.model} onClick={()=>update({model:!f.model})}>3D</button><button className={'pill '+(f.recorded===true?'on':'')} aria-pressed={f.recorded===true} onClick={()=>update({recorded:f.recorded!==true})}>OptiTrack · {recordedIDs.length}</button><button className={"pill "+(f.recorded==="video"?"on":"")} aria-pressed={f.recorded==="video"} onClick={()=>update({recorded:f.recorded==="video"?false:"video"})}>Захват по видео · {videoIDs.length}</button>{[['','Все виды'],...sports].map(([k,v])=><button key={k} className={'pill '+(f.sport===k?'on':'')} onClick={()=>selectSport(k)}>{v}</button>)}</div>
  {f.expanded&&<section className="surface stack"><div className="formgrid">
  {(!f.sport||f.sport==='gym')&&<><Select label="Мышцы" value={f.zone} options={zoneNames} onChange={v=>update({zone:v})}/><Select label="Инвентарь" value={f.gear} options={gearNames} onChange={v=>update({gear:v})}/></>}
  <Select label="Уровень" value={f.level} options={{'Начальный':'Начальный','Средний':'Средний','Продвинутый':'Продвинутый'}} onChange={v=>update({level:v})}/>
@@ -51,7 +53,7 @@ export function Catalog({filters:f,setFilters,prefs,favorites,recents,toggle,onO
  <div className="split wrapline"><div className="switch">{[['all','Все'],['fav','Избранное'],['recent','Недавние']].map(([k,v])=><button key={k} aria-pressed={f.mode===k} onClick={()=>update({mode:k})}>{v}</button>)}</div><span className="meta" role="status">Найдено: {ids.length}</span></div>
  {rows.length?<div className="catalog-list">{rows.slice(0,f.limit).map(group=>{
  const id=group[0],ex=get(id),several=group.length>1;
- const sub=[group.some(guided)?'Видео':null,several?plural(group.length,['вариант','варианта','вариантов']):ex.level,ex.sport==='gym'?gearNames[ex.gear]:sportNames[ex.sport]].filter(Boolean).join(' · ');
+ const sub=[videoIDs.includes(id)?'Захват по видео':recordedIDs.includes(id)?'OptiTrack':hasScene(id)?'3D':group.some(guided)?'Видео':null,several?plural(group.length,['вариант','варианта','вариантов']):ex.level,ex.sport==='gym'?gearNames[ex.gear]:sportNames[ex.sport]].filter(Boolean).join(' · ');
  return <Item key={id} id={id} heading={several?ex.title:ex.display} sub={sub} onOpen={onOpen}>{several?<button className="iconbtn" aria-label={'Выбрать вариант: '+ex.title} onClick={()=>onOpen(id)}><Layers size={20}/></button>:<Book id={id} favorites={favorites} toggle={toggle}/>}</Item>
  })}</div>:<div className="surface stack"><h2 className="section-title">{f.mode==='fav'&&!favorites.length?'Сохраните первое упражнение':f.mode==='recent'&&!recents.length?'Здесь появятся просмотренные упражнения':'Ничего не найдено'}</h2><p className="muted">{f.mode==='fav'?'В карточке нажмите значок закладки рядом с названием.':'Снимите фильтры или попробуйте поиск «тяга».'}</p><button className="btn soft" onClick={()=>setFilters(freshFilters())}>Весь каталог</button></div>}
  {rows.length>f.limit&&<button className="btn soft wide" onClick={()=>setFilters({...f,limit:f.limit+24})}>Показать ещё</button>}
