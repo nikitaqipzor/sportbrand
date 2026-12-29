@@ -64,12 +64,15 @@ export function waveRopes(scene) {
           path.getPoint(t, p);
           path.getPoint(Math.max(0, t - 0.002), a);
           path.getPoint(Math.min(1, t + 0.002), b);
-          tangent.subVectors(b, a).normalize();
-          // Each rope extends away from the hands in +Z.
+          if (i < 4) {
+            p.lerpVectors(nodes[0], nodes[1], i / 4);
+            tangent.subVectors(nodes[1], nodes[0]).normalize();
+          } else tangent.subVectors(b, a).normalize();
+          // Keep each rubber grip straight through the closed hand.
           up.set(0, tangent.z, -tangent.y).normalize();
           across.crossVectors(up, tangent);
           if (!i) p.addScaledVector(tangent, -0.056);
-          const radius = props[start].r * (i < 4 ? 1.07 : 1);
+          const radius = props[start + (i < 4 ? 0 : 1)].r;
           p.y = Math.max(radius, p.y);
           for (let j = 0; j < sides; j++) {
             const idx = i * sides + j,

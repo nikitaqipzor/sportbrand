@@ -1,3 +1,4 @@
+import { fitSwivels } from "./swivel.mjs";
 import { pose } from "./poses.mjs";
 import { applyCapture } from "./captureLocal.mjs";
 const sub = (a, b) => a.map((v, i) => v - b[i]);
@@ -59,5 +60,5 @@ export function fitVideo(id, clip, t) {
       bend(q, hint, "hip", "knee", "ankle", loadedSquat ? 0.044 : 0.32);
     }
   }
-  return target;
+  return fitSwivels(target);
 }

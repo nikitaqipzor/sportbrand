@@ -1,4 +1,7 @@
+import { detailView } from "./detailView.js";
+import { muscleMap } from "./muscleMap.mjs";
 import { fitTrainers } from "./trainers.js";
+import { gripPart } from "./gripParts.js";
 import { studioGear, finishPlates } from "./studioGear.js";
 import { waveRopes } from "./waveRopes.js";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
@@ -154,12 +157,23 @@ export function orientSide(side, p, rotation, dt) {
 }
 
 export function studioRig(data, id, start, samplePose) {
-  const closed =
-    start.bar ||
-    start.db ||
-    (id >= 618 && id <= 627) ||
-    [349, 503, 504, 505].includes(id) ||
-    handleGrips([start, samplePose(0.25), samplePose(0.5), samplePose(0.75)]);
+  let closed;
+  if (start.bar || start.db) closed = { 1: true, "-1": true, db: start.db };
+  else {
+    closed = handleGrips([
+      start,
+      samplePose(0.25),
+      samplePose(0.5),
+      samplePose(0.75),
+    ]);
+    if (
+      start.props?.length &&
+      ((id >= 618 && id <= 627) || [349, 503, 504, 505].includes(id))
+    ) {
+      closed[1] ??= true;
+      if (id !== 349) closed[-1] ??= true;
+    }
+  }
   return createAthlete(data, start.focus, closed, id);
 }
 
@@ -648,6 +662,7 @@ export function mount(
     sides.push({ s, thigh, shin, upper, fore, foot, grip, sole, toes, arch });
   }
   const athlete = data ? studioRig(data, id, start, samplePose) : null;
+  const { primary } = muscleMap(id, start.focus);
   // Floor drills that load the toes or instep retain the bare foot rig.
   const shoes =
     !bare &&
@@ -748,6 +763,14 @@ export function mount(
     rubber,
     accent,
   });
+  // Let the user inspect the back, without changing the support geometry.
+  const backrest =
+    id === 26
+      ? props[
+          start.props?.findIndex((o) => o.type === "box" && o.size[1] === 0.62)
+        ]
+      : null;
+  const padMaterial = backrest?.material;
   const points = [];
   function sample(a, r = 0.09) {
     points.push([V(...a), r]);
@@ -886,7 +909,7 @@ export function mount(
     gear?.update(p.props);
     for (let i = 0; i < props.length; i++) {
       const o = props[i],
-        info = p.props[i];
+        info = gripPart(id, p, i);
       if (!o.visible) continue;
       if (info.type === "rod") {
         const a = V(...info.a),
@@ -904,6 +927,9 @@ export function mount(
         o.rotation.set(info.pitch || 0, info.yaw || 0, info.roll || 0);
       }
     }
+    if (backrest)
+      backrest.material =
+        detail === "muscle" && Math.cos(az) < -0.18 ? fade : padMaterial;
     const sight = Math.sin(az) * Math.cos(el);
     for (const o of plates)
       o.material =
@@ -927,15 +953,21 @@ export function mount(
     fit(az, el);
     const header = show && !detail ? 36 : 0;
     const usableHeight = Math.max(h * 0.65, h - header);
-    const span = detail
-      ? Math.max(0.61, (0.87 * h) / w) / zoom
-      : (Math.max((rangeY * h) / usableHeight, (rangeX * h) / w) * 1.075) /
-        zoom;
+    const focusView =
+      typeof detail === "string"
+        ? detailView(p, primary, detail, athlete?.gripSide, id)
+        : null;
+    const span = focusView
+      ? (Math.max(0.88, h / w) * focusView.width) / zoom
+      : detail
+        ? Math.max(0.61, (0.87 * h) / w) / zoom
+        : (Math.max((rangeY * h) / usableHeight, (rangeX * h) / w) * 1.075) /
+          zoom;
     camera.top = (span / 2) * (1 + header / h);
     camera.bottom = camera.top - span;
     camera.right = (span * w) / h / 2;
     camera.left = -camera.right;
-    const center = detail ? V(0, 0.156, 0.07) : target;
+    const center = focusView?.center ?? (detail ? V(0, 0.156, 0.07) : target);
     camera.position
       .copy(center)
       .addScaledVector(
@@ -951,6 +983,7 @@ export function mount(
     if (athlete) {
       athlete.intensity.value = muscleMode;
       athlete.animate(p, sides, dt);
+      gear?.fitSeat?.(athlete.mesh);
     }
     studio.rotate(az);
     renderer.render(scene, camera);
@@ -998,6 +1031,7 @@ export function mount(
   }
   return {
     draw,
+    gripSide: athlete?.gripSide || 0,
     dispose() {
       trainers?.dispose();
       athlete?.dispose();

@@ -1,4 +1,3 @@
-import { Vector3, Quaternion } from "three";
 import fs from "node:fs";
 import { fileURLToPath } from "node:url";
 import { createHash } from "node:crypto";
@@ -278,6 +277,7 @@ function vertex(j) {
   return idx;
 }
 let group;
+const eyes = new Set();
 for (const line of obj) {
   if (line.startsWith("g ")) group = line.slice(2).trim();
   if (
@@ -289,60 +289,45 @@ for (const line of obj) {
       .split(/\s+/)
       .slice(1)
       .map((x) => vertex(+x.split("/")[0] - 1));
+    if (group !== "body") for (const i of vs) eyes.add(i);
     for (let i = 1; i < vs.length - 1; i++)
       model.indices.push(vs[0], vs[i], vs[i + 1]);
   }
 }
 
-const vec = (a) => new Vector3(...a);
-// Build a second rest shape for a cylindrical power grip using HM08's
-// phalange axes and weights; its offsets are applied before skinning.
-const bendAxis = vec(sub(lhead("finger5-1"), lhead("finger2-1"))).normalize();
-const curled = v.map(() => [0, 0, 0]);
+// Sparse phalange weights keep the bind mesh shared with the open palm.
+// Map the joint centres through the same axial stretch as hand vertices.
+model.eyes = [...eyes];
+model.fingers = {};
+const stretch = Math.hypot(...sub(gr0, wr0)) / Math.hypot(...sub(gr, wr)) - 1;
+const forward = unit(sub(gr, wr));
 for (const side of ["L", "R"]) {
   const flip = side === "R" ? mirror : (x) => x;
-  for (let finger = 1; finger <= 5; finger++) {
-    let orient = new Quaternion(),
-      newJoint;
-    for (let k = 1; k <= 3; k++) {
-      const name = "finger" + finger + "-" + k + "." + side;
-      const base = vec(flip(jointAt(name))),
-        tip = vec(flip(jointAt(name, "tail")));
-      if (k === 1) newJoint = base.clone();
-      const delta = tip.clone().sub(base);
-      if (finger === 1) {
-        const direction = [
-          [-0.56, -0.76, 0.32],
-          [0.04, -0.98, -0.13],
-          [0.67, -0.68, -0.34],
-        ][k - 1];
-        orient.setFromUnitVectors(
-          delta.clone().normalize(),
-          vec(direction).normalize(),
-        );
-      } else {
-        orient.premultiply(
-          new Quaternion().setFromAxisAngle(
-            bendAxis,
-            [0.887, 1.067, 0.678][k - 1],
-          ),
-        );
-      }
+  const point = (p) => {
+    const rel = sub(flip(p), wr);
+    return flip(
+      add(add(wr0, rel), mul(forward, dot(rel, forward) * stretch)),
+    ).map(round);
+  };
+  model.fingers[side] = Array.from({ length: 5 }, (_, finger) =>
+    Array.from({ length: 3 }, (_, k) => {
+      const name = "finger" + (finger + 1) + "-" + (k + 1) + "." + side;
+      const blend = [];
       for (const [j, w] of weights[name]) {
-        const src = vec(flip(v[j]));
-        const dst = src.clone().sub(base).applyQuaternion(orient).add(newJoint);
-        curled[j] = add(curled[j], mul(flip(dst.sub(src).toArray()), w));
+        if (remap.has(j) && w > 0) blend.push(remap.get(j), round(w));
       }
-      newJoint.add(delta.applyQuaternion(orient));
-    }
-  }
+      return {
+        root: point(jointAt(name)),
+        end: point(jointAt(name, "tail")),
+        blend,
+      };
+    }),
+  );
 }
-model.gripDelta = [];
-for (const [i] of remap) model.gripDelta.push(...curled[i].map(round));
 
 console.log(remap.size, "vertices,", model.indices.length / 3, "triangles");
 assert.equal(model.indices.length % 3, 0);
-assert.equal(model.positions.length, model.gripDelta.length);
+assert(model.eyes.length > 0);
 assert.equal(model.positions.length, remap.size * 3);
 assert.equal(model.skinIndices.length, remap.size * 4);
 assert.equal(model.skinWeights.length, remap.size * 4);
@@ -356,7 +341,9 @@ assert(
   ),
 );
 assert(model.positions.every(Number.isFinite));
-assert(model.gripDelta.every(Number.isFinite));
+assert(
+  model.fingers.L.every((chain) => chain.every((j) => j.blend.length > 0)),
+);
 for (let i = 0; i < model.skinWeights.length; i += 4) {
   const total = model.skinWeights.slice(i, i + 4).reduce((a, b) => a + b, 0);
   assert(Math.abs(total - 1) < 0.00003);

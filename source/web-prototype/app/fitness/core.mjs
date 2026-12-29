@@ -37,6 +37,10 @@ export function core(id, t, k) {
             : 0.5 - 0.5 * cos(phase),
     s = sin(phase),
     is = (...ids) => ids.includes(id);
+  const openBook = is(264, 527);
+  const pelvisYaw = 1.43,
+    pelvisHeight = 0.179,
+    cushionHeight = 0.094;
   const props = [],
     rod = (a, b, r = 0.013, color = 0x9eaeca) =>
       props.push({ type: "rod", a, b, r, color }),
@@ -123,7 +127,13 @@ export function core(id, t, k) {
       : onFeet
         ? 0.614
         : low && !onBall
-          ? (is(198,474,495,496) ? 0.25 : id === 203 ? 0.229 : id === 204 ? 0.265 : 0.28)
+          ? is(198, 474, 495, 496)
+            ? 0.25
+            : id === 203
+              ? 0.229
+              : id === 204
+                ? 0.265
+                : 0.28
           : k === "climber"
             ? 0.518
             : 0.445;
@@ -131,7 +141,7 @@ export function core(id, t, k) {
     if (id === 382 || id === 267) {
       y += 0.42 * u;
       // Keep the hand target reachable at the apex of the pike.
-      pitch = Math.acos(((onFeet ? 0.672 : 0.630) - y) / 0.526);
+      pitch = Math.acos(((onFeet ? 0.672 : 0.63) - y) / 0.526);
     }
     if (is(204, 496)) z = 0.081 * s;
     if (id === 496) {
@@ -417,11 +427,52 @@ export function core(id, t, k) {
         );
         if (is(196, 197)) arm(4.38);
       }
-      if (is(264, 527)) {
-        leg(2.68, 1.1);
-        const dir = sign > 0 ? [1, 0, 0] : [-cos(PI * u), sin(PI * u), 0];
-        elbow = link(shoulder, dir, 0.315);
-        hand = link(elbow, dir, 0.35);
+      if (openBook) {
+        // Keep both hips, knees and ankles stacked. Only the ribcage and
+        // upper arm open, while the lower side and bent legs stay planted.
+        hip = [
+          0.102 * cos(pelvisYaw),
+          pelvisHeight - sign * 0.102 * sin(pelvisYaw),
+          0,
+        ];
+        const level = sign > 0 ? 0.081 : 0.208;
+        const rise = level - hip[1];
+        knee = add(hip, [
+          sign * sqrt(0.447 ** 2 - rise ** 2 - 0.041 ** 2),
+          rise,
+          0.041,
+        ]);
+        const d = (sign > 0 ? 0.054 : 0.14) - level;
+        ankle = add(knee, [
+          -sign * 0.02,
+          d,
+          sqrt(0.435 ** 2 - 0.02 ** 2 - d ** 2),
+        ]);
+        foot = 0;
+        footRoll = -sign * H;
+        // Let the top shoulder reach across and the bottom elbow soften
+        // as the palms meet. Keep the forearm above the mat.
+        shoulder[1] += sign > 0 ? 0.004 * (1 - u) : 0;
+        shoulder[0] -= (sign > 0 ? 0.061 : 0.092) * (1 - u);
+        if (sign > 0) {
+          const lift = 0.069 - shoulder[1];
+          const bend = 0.081 * (1 - u);
+          elbow = add(shoulder, [
+            sqrt(0.315 ** 2 - lift ** 2 - bend ** 2),
+            lift,
+            bend,
+          ]);
+          hand = add(elbow, [
+            sqrt(0.35 ** 2 - 0.051 ** 2 - bend ** 2),
+            -0.051,
+            -bend,
+          ]);
+        } else {
+          const sweep = PI * u - 0.496 * (1 - u) + 0.188 * u;
+          const dir = [-cos(sweep), sin(sweep), 0];
+          elbow = link(shoulder, dir, 0.315);
+          hand = link(elbow, dir, 0.35);
+        }
       }
       if (id === 349) {
         if (sign > 0) {
@@ -560,17 +611,23 @@ export function core(id, t, k) {
       // The anatomical mesh extends 210 mm below the ankle at 1.1 rad.
       // Raise the swinging foot, never the loaded one, during a knee drive.
       const toeHeight = 0.211;
-      const legY = onFeet ? 0.545 : trx ? 0.31 :
-        toeHeight + 0.045 * Math.max(0, 2 * tuck - 1) ** 2;
-      const legZ = id === 206 ? -0.61 :
-        -sqrt(Math.max(0.02, 0.875 ** 2 - (y - legY) ** 2)) + 0.62 * tuck;
+      const legY = onFeet
+        ? 0.545
+        : trx
+          ? 0.31
+          : toeHeight + 0.045 * Math.max(0, 2 * tuck - 1) ** 2;
+      const legZ =
+        id === 206
+          ? -0.61
+          : -sqrt(Math.max(0.02, 0.875 ** 2 - (y - legY) ** 2)) + 0.62 * tuck;
       let target = [0.141, legY, legZ];
       if (trx) {
         // The feet trace an arc around the bar. Calibrate the strap length
         // at rest, including the different hip height for the push-up.
-        const restY = id === 498 ? 0.518 : is(495,496) ? 0.25 : 0.28;
+        const restY = id === 498 ? 0.518 : is(495, 496) ? 0.25 : 0.28;
         const restZ = 0.97 - sqrt(0.875 ** 2 - (restY - legY) ** 2);
-        const length2 = id === 497 ? 1.412 ** 2 : (1.72 - legY) ** 2 + restZ ** 2;
+        const length2 =
+          id === 497 ? 1.412 ** 2 : (1.72 - legY) ** 2 + restZ ** 2;
         // In a body saw both feet travel with the pelvis.
         const forward = id === 497 ? 0.066 + 0.658 * tuck : 0.97 + legZ + z;
         target = [0.141, 1.72 - sqrt(length2 - forward ** 2), -0.97 + forward];
@@ -582,8 +639,11 @@ export function core(id, t, k) {
         const swing = id === 211 ? 0 : sign * cos(phase);
         const lift = (x) => 0.062 * Math.max(0, x) ** 2;
         stance(
-          [id === 477 ? 0.122 : 0.145, toeHeight + lift(swing),
-            (id === 477 ? -0.404 : -0.429) + stride * alt],
+          [
+            id === 477 ? 0.122 : 0.145,
+            toeHeight + lift(swing),
+            (id === 477 ? -0.404 : -0.429) + stride * alt,
+          ],
           [0.05, -1, id === 477 ? 0.56 : 0.34],
         );
         // Opposite hand and foot advance as a pair.
@@ -599,7 +659,11 @@ export function core(id, t, k) {
         leg(lift, lift);
       }
       if (id === 496) {
-        elbow = [shoulder[0], 0.25 + 0.526 * sin(0.21) - 0.315, 0.526 * cos(0.21)];
+        elbow = [
+          shoulder[0],
+          0.25 + 0.526 * sin(0.21) - 0.315,
+          0.526 * cos(0.21),
+        ];
         hand = link(elbow, [0, 0, 1], 0.35);
       } else if (id === 497) {
         elbow = link(shoulder, [0, -1, 0], 0.315);
@@ -635,11 +699,7 @@ export function core(id, t, k) {
         );
       } else if (!bear)
         grip(
-          [
-            0.213,
-            is(374, 375, 612) ? 0.245 : 0.044,
-            0.506,
-          ],
+          [0.213, is(374, 375, 612) ? 0.245 : 0.044, 0.506],
           [0.28, 0.1, -1],
         );
       if (sign > 0 && id === 200)
@@ -647,8 +707,12 @@ export function core(id, t, k) {
       if (sign > 0 && id === 202) grip([0.22, 0.05 + 0.63 * u, 0.5 + 0.67 * u]);
       if (id === 345) grip([0.222, 0.11 + 0.39 * v, 0.49 - 0.19 * v]);
     } else if (k === "sideplank") {
-      const lean = sign < 0 && id === 215 ? 0.43 * u - 0.39
-        : sign > 0 && is(213, 215, 216, 475) ? -0.35 : -0.39;
+      const lean =
+        sign < 0 && id === 215
+          ? 0.43 * u - 0.39
+          : sign > 0 && is(213, 215, 216, 475)
+            ? -0.35
+            : -0.39;
       knee = link(hip, [-sign, lean, 0], 0.447);
       ankle = link(knee, id === 214 ? [0, 0.04, -1] : [-sign, lean, 0], 0.435);
       if (is(217, 218)) {
@@ -660,8 +724,7 @@ export function core(id, t, k) {
         );
       }
       // Roll with the torso so the outside edge, not the toe, bears weight.
-      if (is(213, 215, 216, 475))
-        footRoll = sign * roll;
+      if (is(213, 215, 216, 475)) footRoll = sign * roll;
       else foot = 0.16;
       if (sign > 0) {
         elbow = link(shoulder, [0.26, -1, 0], 0.315);
@@ -673,7 +736,9 @@ export function core(id, t, k) {
       leg(-H - extension, -H - extension);
       arm(H + (id === 700 ? 0 : 0.29 * u));
       // Extend the ankle as the prone leg comes to rest on the mat.
-      foot = (is(471, 700) ? 2.022 : 2.04) - 0.7 * Math.max(0, Math.min(1, (ankle[1] - 0.15) / 0.126));
+      foot =
+        (is(471, 700) ? 2.022 : 2.04) -
+        0.7 * Math.max(0, Math.min(1, (ankle[1] - 0.15) / 0.126));
       if (id === 243) {
         leg(-0.91, -0.91);
         foot = 2.093;
@@ -792,7 +857,19 @@ export function core(id, t, k) {
       arm(0.86, H);
       wrist = 0.62 * alt;
     }
-    return { hip, knee, ankle, shoulder, elbow, hand, foot, footRoll, turn, wrist };
+    return {
+      hip,
+      knee,
+      ankle,
+      shoulder,
+      elbow,
+      hand,
+      foot,
+      footRoll,
+      turn,
+      wrist,
+      ...(openBook ? { footYaw: sign * H } : {}),
+    };
   }
   const main = side(1),
     other = side(-1),
@@ -882,6 +959,8 @@ export function core(id, t, k) {
       0xee7029,
     );
   }
+  if (openBook)
+    pad([0, cushionHeight / 2, -0.727], [0.325, cushionHeight, 0.24]);
   if (is(612, 614)) pad([0, 0.053, 0.509], [0.48, 0.105, 0.48]);
   if (is(671, 672))
     for (const point of [a, b])
@@ -895,6 +974,9 @@ export function core(id, t, k) {
   }
   return {
     ...main,
+    ...(openBook
+      ? { sideRest: { pelvisYaw, pelvisHeight, cushionHeight } }
+      : {}),
     other,
     root: [0, y, z],
     pitch,

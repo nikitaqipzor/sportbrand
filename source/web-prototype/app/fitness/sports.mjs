@@ -737,9 +737,9 @@ export function sports(id, t, pattern) {
       // Return the ball around the chest instead of drawing the wrist
       // through the shoulder at the end of a slam.
       if (id === 357) {
-        const rise = (t-0.71)/0.29;
-        ballAt = blend(end,from,rise);
-        ballAt[1] = from[1] - (from[1]-end[1])*(1-rise)**2;
+        const rise = (t - 0.71) / 0.29;
+        ballAt = blend(end, from, rise);
+        ballAt[1] = from[1] - (from[1] - end[1]) * (1 - rise) ** 2;
       }
     }
     if (is(845, 847, 848, 849)) {
@@ -1055,6 +1055,9 @@ export function sports(id, t, pattern) {
           0.587,
         ]);
         const start = world(hand, s);
+        // Keep the rubber grip across the forearm as the wave changes sign.
+        // Turn down towards the floor before joining the travelling wave.
+        const shaft = unit([0, elbow[2] - hand[2], hand[1] - elbow[1]]);
         let prev = start;
         for (let i = 1; i <= 18; i++) {
           const k = i / 18,
@@ -1062,8 +1065,18 @@ export function sports(id, t, pattern) {
           const p = blend(start, [s * 0.171, 0.058, 2.102], k);
           p[1] = max(0.035, p[1] + (side ? 0 : 0.207 * sin(b) * sin(PI * k)));
           if (side || circles) p[0] += 0.161 * sin(b) * sin(PI * k);
-          rod(prev, p, 0.023, gold);
-          prev = p;
+          // Ease out of the straight sleeve before joining the wave.
+          if (i > 1 && i < 6) p[1] = max(0.035, p[1] - (0.14 * (6 - i)) / 4);
+          const point =
+            i === 1
+              ? add(start, shaft, 0.105)
+              : i === 2
+                ? blend(add(start, shaft, 0.205), p, 0.33)
+                : i === 3
+                  ? blend(add(start, shaft, 0.265), p, 0.71)
+                  : p;
+          rod(prev, point, i === 1 ? 0.02461 : 0.023, gold);
+          prev = point;
         }
       } else if (rope) {
         const cross = is(313, 316) ? u : 0;
@@ -1120,7 +1133,7 @@ export function sports(id, t, pattern) {
         if (id === 357 && t >= 0.67) {
           // Let the ball rebound back into reach. Extending both arms to
           // chase it all the way to the floor makes the elbows snap straight.
-          const catchPhase = ease((t-0.71)/0.135);
+          const catchPhase = ease((t - 0.71) / 0.135);
           const approach = ease((t - 0.67) / 0.04);
           aim[1] += approach * max(0, 0.924 + 0.264 * catchPhase - aim[1]);
           aim[2] += approach * min(0, 0.541 + 0.076 * catchPhase - aim[2]);

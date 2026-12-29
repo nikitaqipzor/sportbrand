@@ -1,5 +1,7 @@
 import { finishMaterial } from "./athleteMaterial.js";
 import { paintMuscles } from "./musclePaint.js";
+import { bindShoulders, shoulderShapes, supportShoulder } from "./shoulder.js";
+import { powerGrip } from "./grasp.js";
 import { applyRelief } from "./relief.js";
 import * as T from "three";
 const vec = (...args) => new T.Vector3(...args);
@@ -100,9 +102,9 @@ export function handleGrips(frames) {
           Math.abs(d.x) >= Math.max(Math.abs(d.y), Math.abs(d.z))
             ? Math.sign(d.x) * s
             : Math.abs(d.y) > Math.abs(d.z)
-              ? Math.sign(d.y)
+              ? -Math.sign(d.y)
               : Math.sign(d.z);
-        grips[s] = { i, sign };
+        grips[s] = { i, sign, radius: rod.r };
       }
     });
   }
@@ -110,16 +112,30 @@ export function handleGrips(frames) {
 }
 const holding = (grips, s, id) =>
   grips === true ? id !== 349 || s > 0 : !!grips?.[s];
-function surface(data, focus, closed, id) {
-  const { positions, indices, skinIndices, skinWeights, bones, gripDelta } =
-    data;
+function surface(data, focus, closed, id, grips) {
+  const { positions, indices, skinIndices, skinWeights, bones } = data;
   const vertices = Float32Array.from(positions);
   const colors = new Float32Array(vertices.length);
   for (let j = 0; j < vertices.length; j += 3) {
     colors[j] = Math.abs(vertices[j]) > 0.3 ? 1.5 : 1 + vertices[j + 1];
-    if (gripDelta && id !== 106 && holding(closed, Math.sign(vertices[j]), id))
-      for (let c = 0; c < 3; c++) vertices[j + c] += gripDelta[j + c];
   }
+  for (const s of [1, -1]) {
+    if (id === 106 || !holding(closed, s, id)) continue;
+    if (data.fingers)
+      grips[s] = powerGrip(
+        data,
+        vertices,
+        s,
+        closed[s]?.radius ?? (closed.db ? 0.015 : 0.017),
+      );
+    else if (data.gripDelta) {
+      // A device may still have the previous offline mesh cached.
+      for (let i = 0; i < vertices.length; i += 3)
+        if (s * vertices[i] > 0)
+          for (let c = 0; c < 3; c++) vertices[i + c] += data.gripDelta[i + c];
+    }
+  }
+  for (const i of data.eyes ?? []) colors[i * 3] = 2.5;
   const geometry = new T.BufferGeometry();
   geometry.setAttribute("position", new T.BufferAttribute(vertices, 3));
   geometry.setAttribute("color", new T.BufferAttribute(colors, 3));
@@ -133,7 +149,7 @@ function surface(data, focus, closed, id) {
   );
   geometry.setIndex(indices);
   geometry.computeVertexNormals();
-  applyRelief(geometry);
+  applyRelief(geometry, grips, true);
   // The scapulae press into the pad. Attenuate only the posterior
   // surface within its width, leaving the anterior bar contact unchanged.
   const flat = [12, 396, 398, 400, 401, 416, 439, 441, 448].includes(id);
@@ -151,12 +167,20 @@ function surface(data, focus, closed, id) {
   }
   finishNormals(geometry);
   paintMuscles(geometry, bones, id, focus);
+  bindShoulders(geometry, bones);
+  shoulderShapes(geometry);
   return geometry;
 }
 // One continuous surface, driven by the same joint targets as the angle overlay.
 export function createAthlete(data, focus, closed = false, id) {
+  // Along a symmetric shaft the same axis admits two thumb directions.
+  // Select once for the entire cycle, including when the bar passes vertical.
+  const reverseGrip = [
+    14, 45, 46, 48, 51, 54, 348, 349, 398, 402, 414, 416, 419, 511, 512, 655,
+  ].includes(id);
+  const grips = {};
   const mesh = new T.SkinnedMesh(
-    surface(data, focus, closed, id),
+    surface(data, focus, closed, id, grips),
     new T.MeshStandardMaterial({
       vertexColors: true,
       roughness: 0.606,
@@ -204,6 +228,17 @@ export function createAthlete(data, focus, closed = false, id) {
       };
       return bone;
     });
+  // Project the back and side of the skull onto the cushion as the
+  // head turns. The contact point moves from the temple to the occiput.
+  const skull = [];
+  if (id === 264 || id === 527) {
+    const headIndex = bones.indexOf(joints.head.bone);
+    const { skinIndex } = mesh.geometry.attributes;
+    for (let i = 0; i < pos.count; i++) {
+      if (skinIndex.getX(i) === headIndex)
+        skull.push(vec().fromBufferAttribute(pos, i).sub(joints.head.origin));
+    }
+  }
   const order = [];
   function attach(name) {
     const joint = joints[name];
@@ -244,10 +279,11 @@ export function createAthlete(data, focus, closed = false, id) {
   // A handle parallel to the forearm has no well-defined projected axis.
   // Transport the previous normal across that singularity and limit axial
   // speed without moving the palm off its target. Scrubbing starts a new frame.
-  function handFrame(name, wrist, end, ref, restRef, dt, held) {
+  function handFrame(name, wrist, end, ref, restRef, dt, held, fixed = false) {
     const j = joints[name],
-      axis = end.clone().sub(wrist).normalize();
-    const normal = ref.clone().addScaledVector(axis, -axis.dot(ref));
+      dir = end.clone().sub(wrist).normalize();
+    const axis = fixed ? ref : dir;
+    const normal = (fixed ? dir : ref).clone().projectOnPlane(axis);
     const strength = normal.length();
     if (j.axis && dt <= 0.12) {
       const carried = j.normal.applyQuaternion(
@@ -268,14 +304,25 @@ export function createAthlete(data, focus, closed = false, id) {
     }
     j.normal = normal.normalize();
     j.axis = axis;
-    const rot = basis(axis, normal).multiply(basis(j.dir, restRef).invert());
+    const grasp = held && grips[name.endsWith("L") ? 1 : -1];
+    const along = fixed ? axis : normal;
+    const forward = fixed ? normal : axis;
+    if (grasp) {
+      wrist
+        .copy(end)
+        .addScaledVector(forward, -grasp.dir.length())
+        .addScaledVector(along, -grasp.offset);
+    }
+    const rot = basis(forward, along).multiply(
+      basis(grasp?.dir ?? j.dir, grasp?.across ?? restRef).invert(),
+    );
     // Opening the hand onto a mat also changes its rest frame. Avoid a
     // half-turn in a single sample while the weight transfers to the palm.
     if (!held && j.rotation && dt <= 0.12)
       rot.copy(j.rotation.rotateTowards(rot, dt * 7.55));
     j.rotation = rot;
     rigid(name, wrist, rot);
-    return normal;
+    return along;
   }
   function animate(p, sides, dt = Infinity) {
     const root = vec(...p.root),
@@ -289,6 +336,23 @@ export function createAthlete(data, focus, closed = false, id) {
       rigid(name, local(j.origin), rotation);
       if (name === "torso") j.world.scale(vec(1, 1, 1 + (p.breath || 0)));
     }
+    if (p.sideRest) {
+      const { pelvisYaw, pelvisHeight } = p.sideRest;
+      const fixed = new T.Quaternion().setFromEuler(
+        new T.Euler(p.pitch, pelvisYaw, 0),
+      );
+      const at = vec(0, pelvisHeight, 0);
+      rigid("pelvis", at, fixed);
+      const spine = at
+        .clone()
+        .add(joints.spine.origin.clone().applyQuaternion(fixed));
+      segment(
+        "spine",
+        spine,
+        local(joints.torso.origin),
+        front.clone().applyQuaternion(fixed.slerp(rotation, 0.43)),
+      );
+    }
     const headRotation = rotation
       .clone()
       .multiply(
@@ -296,7 +360,15 @@ export function createAthlete(data, focus, closed = false, id) {
           new T.Euler(p.neck || 0, p.headTurn || 0, p.headTilt || 0),
         ),
       );
-    if (p.headRest || p.bench) {
+    if (p.sideRest) {
+      const at = local(joints.head.origin);
+      const down = vec(0, -1, 0).applyQuaternion(headRotation.clone().invert());
+      let depth = 0;
+      for (const point of skull) depth = Math.max(depth, point.dot(down));
+      at.y = p.sideRest.cushionHeight + depth;
+      segment("neck", local(joints.neck.origin), at, f);
+      rigid("head", at, headRotation);
+    } else if (p.headRest || p.bench) {
       const at = p.bench ? vec(0, 0.52, -0.657) : vec(...p.headRest);
       segment("neck", local(joints.neck.origin), at, vertical);
       rigid(
@@ -326,7 +398,6 @@ export function createAthlete(data, focus, closed = false, id) {
         return n;
       };
       const collar = "collar" + suffix;
-      segment(collar, local(joints[collar].origin), shoulder, f);
       const upper = joints["upper" + suffix],
         fore = joints["fore" + suffix];
       const bend = vec().crossVectors(upper.dir, fore.dir);
@@ -343,7 +414,7 @@ export function createAthlete(data, focus, closed = false, id) {
       // The palm stays facing the mat as the arm reaches forward. For
       // a get-up, prepare the wrist before weight returns to that hand.
       const support =
-        held || p.bar || p.db || p.water
+        held || p.bar || p.db || p.water || p.sideRest
           ? 0
           : onForearm || id === 202 || id === 472
             ? 1
@@ -360,7 +431,18 @@ export function createAthlete(data, focus, closed = false, id) {
       // the knuckles outside the sphere while the elbows follow the rebound.
       if (id === 357) wrist.copy(hand).sub(vec(0, 0.042, 0.05));
       segment("upper" + suffix, shoulder, elbow, normal("upper"), bicep);
-      segment("fore" + suffix, elbow, wrist, normal("fore"), palm);
+      mesh.morphTargetInfluences[s > 0 ? 0 : 1] = supportShoulder(
+        joints[collar],
+        upper,
+        shoulder,
+        elbow,
+        rotation,
+        s,
+        dt,
+        (id === 264 || id === 527) && s > 0
+          ? 0.021 * T.MathUtils.smoothstep(p.yaw, 0.59, 1.12)
+          : 0,
+      );
       const handRot = new T.Quaternion().setFromEuler(
         new T.Euler(q.wrist || 0, s * (q.turn || 0), 0),
       );
@@ -369,13 +451,16 @@ export function createAthlete(data, focus, closed = false, id) {
         // Match the knuckle axis to the handle, independently of elbow flexion.
         const grip = closed[s],
           rod = grip && p.props?.[grip.i];
-        const along =
-          rod?.type === "rod"
+        const along = p.bar
+          ? vec(s, 0, 0)
+          : rod?.type === "rod"
             ? vec(...rod.b)
                 .sub(vec(...rod.a))
-                .multiplyScalar(grip.sign)
+                .multiplyScalar(reverseGrip ? -grip.sign : grip.sign)
                 .normalize()
-            : vec(s, 0, 0).applyQuaternion(handRot);
+            : // A dumbbell has a symmetric axis. Choose the end that lets
+              // the palm face inward without a half-twist at the wrist.
+              vec(reverseGrip ? -s : s, 0, 0).applyQuaternion(handRot);
         const handle = handFrame(
           "hand" + suffix,
           wrist,
@@ -384,6 +469,7 @@ export function createAthlete(data, focus, closed = false, id) {
           vec(0.38 * s, -0.45, -0.81),
           dt,
           true,
+          !!grips[s] && !!(p.bar || rod),
         );
         if (p.db && side.grip) {
           // Free weights follow the hand; their axis cannot pass down the wrist.
@@ -392,6 +478,17 @@ export function createAthlete(data, focus, closed = false, id) {
             vec(handle.x * s, handle.y, handle.z),
           );
         }
+      } else if (p.sideRest) {
+        const d = hand.clone().sub(elbow).normalize();
+        handFrame(
+          "hand" + suffix,
+          wrist,
+          hand,
+          vec(-s * d.y, s * d.x, 0),
+          vec(-s * 0.605, -0.785, -0.135),
+          dt,
+          false,
+        );
       } else if (id === 357) {
         handFrame(
           "hand" + suffix,
@@ -421,6 +518,7 @@ export function createAthlete(data, focus, closed = false, id) {
           false,
         );
       }
+      segment("fore" + suffix, elbow, wrist, normal("fore"), palm);
       segment("thigh" + suffix, hip, knee, normal("thigh"));
       segment("shin" + suffix, knee, ankle, normal("shin"));
       const foot = side.foot.rotation;
@@ -466,6 +564,7 @@ export function createAthlete(data, focus, closed = false, id) {
   }
   return {
     mesh,
+    gripSide: grips[1] ? 1 : grips[-1] ? -1 : 0,
     animate,
     intensity,
     dispose() {

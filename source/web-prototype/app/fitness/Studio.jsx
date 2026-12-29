@@ -10,6 +10,8 @@ import {
 import { patterns } from "../../scripts/technique/patterns.mjs";
 import { useRef, useState, useEffect } from "react";
 import {
+  Scan,
+  Hand,
   Maximize,
   Minimize,
   Pause,
@@ -20,6 +22,26 @@ import {
 } from "lucide-react";
 import { pose } from "./poses.mjs";
 import { muscleMap, muscleNames as names } from "./muscleMap.mjs";
+// Aim across the handle, keeping the near plate away from the fingers.
+// The three turning dumbbell lifts use a higher view of the entire arc.
+function gripAngle(id, pattern, benchPress) {
+  if (
+    [
+      398, 400, 403, 404, 407, 409, 410, 412, 416, 417, 420, 421, 422, 423, 424,
+    ].includes(id)
+  )
+    return [Math.PI / 2, 0.24];
+  if ([393, 394, 396, 397, 399, 405, 408].includes(id)) return [0.25, 0.24];
+  if (id === 655) return [2.05, 0.25];
+  if (id === 419) return [1.88, 0.24];
+  if (id === 411) return [1.99, 1.1];
+  if (id === 406) return [0.03, 1.4];
+  if (id === 413) return [2.42, 0.48];
+  if (pattern === "pullup") return [2.91, 0.24];
+  if (pattern === "bike") return [1.16, 0.24];
+  if ([19, 327, 330, 331, 332, 333].includes(id)) return [0.29, 0.24];
+  return [0.68, benchPress ? 0.81 : 0.24];
+}
 const sourceVariants = {
   254: "Показаны круги большой амплитуды.",
   497: "В исходном видео опора на предплечья.",
@@ -109,6 +131,9 @@ export default function Studio({ id, name, children }) {
     show: false,
     mode: 2,
   });
+  const savedView = useRef(null);
+  const [framing, setFraming] = useState(null);
+  const [gripSide, setGripSide] = useState(0);
   const panel = useRef(),
     main = useRef(),
     overlay = useRef(),
@@ -237,6 +262,12 @@ export default function Studio({ id, name, children }) {
                 : recording.sample(t, base)
               : base;
         });
+        setGripSide(scene.gripSide);
+        if (c.detail === "hand" && !scene.gripSide) {
+          Object.assign(c, savedView.current, { detail: false });
+          savedView.current = null;
+          setFraming(null);
+        }
         loop(0);
         if (!stopped) set("ok");
       })
@@ -255,6 +286,33 @@ export default function Studio({ id, name, children }) {
     const c = cfg.current;
     Object.assign(c, v, { changed: true });
     c.wake?.();
+  }
+  function frameView(next) {
+    const c = cfg.current;
+    if (!next || next === framing) {
+      change({ ...savedView.current, detail: false });
+      savedView.current = null;
+      setFraming(null);
+      return;
+    }
+    if (!framing) savedView.current = { az: c.az, el: c.el, zoom: c.zoom };
+    const saved = savedView.current;
+    const closeHand = next === "hand";
+    const side = gripSide || 1;
+    const [turn, tilt] = gripAngle(id, pattern, benchPress);
+    let az = saved.az;
+    if (closeHand) az = side * turn;
+    else if (["biceps", "triceps", "forearm"].includes(primary))
+      az = side * (primary === "triceps" ? 1.98 : 0.96);
+    setFraming(next);
+    angles(false);
+    change({
+      detail: next,
+      az,
+      el: closeHand ? tilt : saved.el,
+      zoom: 1,
+      show: false,
+    });
   }
   // Re-anchor whenever a finger joins or leaves so a pinch cannot
   // rotate the camera or make the next one-finger drag jump.
@@ -346,6 +404,8 @@ export default function Studio({ id, name, children }) {
           <button
             aria-pressed={show}
             onClick={() => {
+              if (framing) frameView(null);
+              else if (footDetail) change({ detail: false });
               angles(!show);
               change({ show: !show });
             }}
@@ -411,6 +471,37 @@ export default function Studio({ id, name, children }) {
           />
           <canvas ref={overlay} aria-hidden="true" />
           {status === "loading" && <span>Загрузка 3D…</span>}
+          {status === "ok" && rig && !footDetail && (
+            <div
+              className="studioFocus"
+              onPointerDown={(e) => e.stopPropagation()}
+            >
+              <button
+                type="button"
+                aria-pressed={framing === "muscle"}
+                title={
+                  framing === "muscle"
+                    ? "Общий план"
+                    : "Крупный план · " + names[primary]
+                }
+                onClick={() => frameView("muscle")}
+              >
+                <Scan size={16} />{" "}
+                {framing === "muscle" ? "Общий план" : "Крупный план"}
+              </button>
+              {!!gripSide && (
+                <button
+                  type="button"
+                  title={framing === "hand" ? "Общий план" : "Рассмотреть хват"}
+                  aria-pressed={framing === "hand"}
+                  onClick={() => frameView("hand")}
+                >
+                  <Hand size={16} />{" "}
+                  {framing === "hand" ? "Общий план" : "Хват"}
+                </button>
+              )}
+            </div>
+          )}
         </div>
         <div className="modelbar">
           <button
@@ -447,7 +538,10 @@ export default function Studio({ id, name, children }) {
         >
           {footDetail && (
             <button
-              onClick={() => change({ detail: !cfg.current.detail, zoom: 1 })}
+              onClick={() => {
+                angles(false);
+                change({ detail: !cfg.current.detail, zoom: 1, show: false });
+              }}
             >
               Стопы / Рост
             </button>
@@ -476,7 +570,15 @@ export default function Studio({ id, name, children }) {
           >
             <ZoomOut size={16} />
           </button>
-          <button aria-label="Исходный ракурс" onClick={() => change(defaults)}>
+          <button
+            aria-label="Исходный ракурс"
+            onClick={() => {
+              savedView.current = null;
+              setFraming(null);
+              if (footDetail) angles(false);
+              change(footDetail ? { ...defaults, show: false } : defaults);
+            }}
+          >
             <RotateCcw size={16} />
           </button>
         </div>

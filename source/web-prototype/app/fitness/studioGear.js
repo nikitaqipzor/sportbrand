@@ -1,6 +1,7 @@
 import * as T from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import { bikeSeat, seatClamp } from "./bikeSeat.js";
 
 const V = (...xyz) => new T.Vector3(...xyz);
 const half = Math.PI / 2;
@@ -146,6 +147,7 @@ function drivetrain(frame, crank, data, props, rods, { silver, iron, rubber }) {
         b = point(rod.b);
       a.z = s * 0.047;
       if (i === 30) b.z = s * 0.04;
+      if (i === 62) b.lerp(axle, seatClamp);
       const path = new T.CubicBezierCurve3(
         a,
         a.clone().lerp(b, 0.42).setZ(a.z),
@@ -157,29 +159,16 @@ function drivetrain(frame, crank, data, props, rods, { silver, iron, rubber }) {
   );
   part(frame, props[30].material, ...stays);
   for (const i of [30, 61, 62]) props[i].visible = false;
-  // Preserve the saddle contact height while tapering its nose.
-  const seat = point(data[66].at),
-    [w, h, d] = data[66].size;
-  const saddle = new T.SphereGeometry(1, 32, 16);
-  const pos = saddle.attributes.position;
-  for (let i = 0; i < pos.count; i++) {
-    const taper = T.MathUtils.smoothstep(pos.getX(i), -0.52, 0.61);
-    pos.setZ(i, pos.getZ(i) * (1 - 0.68 * taper));
-  }
-  saddle.scale(d / 2, h / 2, w / 2).translate(...seat.toArray());
-  saddle.computeVertexNormals();
   const bar = point(data[68].a);
   part(
     frame,
     rubber,
-    saddle,
     ...side.map((s) =>
       cylinder(0.023, 0.131)
         .rotateX(half)
         .translate(bar.x, bar.y, s * (bar.z - 0.064)),
     ),
   );
-  props[66].visible = false;
   const drive = 0.066,
     sprocket = 0.038,
     chainring = 0.088;
@@ -340,12 +329,58 @@ function pressFrame(scene, data, props, { iron, silver, rubber, accent }) {
   }
 }
 
+// The host cylinder already follows the sleeve axis and size. Use its
+// unit coordinates so both metal inserts stay within the audited plate.
+function rowPlate(plate, { iron, silver, rubber, accent }) {
+  plate.geometry.dispose();
+  plate.geometry = cylinder(1, 0.89, 64);
+  plate.material = rubber;
+  const lip = (radius, thickness, h) =>
+    ring(radius, thickness).rotateX(half).translate(0, h, 0);
+  const ridges = [],
+    nuts = [];
+  for (const side of [1, -1]) {
+    ridges.push(
+      lip(0.936, 0.042, 0.445 * side),
+      lip(0.722, 0.018, 0.446 * side),
+      lip(0.285, 0.026, 0.446 * side),
+    );
+    for (let j = 0; j < 6; j++) {
+      const a = (j * Math.PI) / 3;
+      nuts.push(
+        cylinder(0.032, 0.03, 6).translate(
+          Math.cos(a) * 0.367,
+          0.454 * side,
+          Math.sin(a) * 0.367,
+        ),
+      );
+    }
+  }
+  part(plate, iron, ...ridges, cylinder(0.121, 1));
+  part(plate, silver, ...nuts, cylinder(0.218, 0.942));
+  part(plate, accent, lip(0.17, 0.021, 0.473));
+}
 export function studioGear(scene, id, data, props, palette) {
   if (!data?.length || !props.length) return null;
+  for (const [i, part] of data.entries())
+    if (part.plate) rowPlate(props[i], palette);
   if ([1, 2, 3, 4, 5, 7].includes(id) && data[3]?.type === "box")
     pressFrame(scene, data, props, palette);
-  if (id >= 859 && id <= 918 && data[0].r === 0.023 && data[37]?.r === 0.004)
-    return wheels(scene, data, props, palette);
+  if ((id >= 859 && id <= 918) || id === 250 || id === 540) {
+    const drive =
+      data[0].r === 0.023 && data[37]?.r === 0.004
+        ? wheels(scene, data, props, palette)
+        : null;
+    const seat = bikeSeat(scene, data, props, palette, part);
+    if (!drive || !seat) return drive || seat;
+    return {
+      update(frame) {
+        drive.update(frame);
+        seat.update(frame);
+      },
+      fitSeat: seat.fitSeat,
+    };
+  }
   if (id < 323 || id > 346) return null;
   const updates = [];
   for (const [i, o] of data.entries()) {

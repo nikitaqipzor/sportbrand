@@ -77,6 +77,10 @@
 .model3d{background:radial-gradient(ellipse at 50% 48%,#202b3b,#090e17 74%);color:#f5f8ff;border-radius:22px;overflow:hidden}
 .modelstage{position:relative;height:clamp(275px,48vh,435px);touch-action:none;cursor:grab;display:grid;place-items:center}
 .modelstage canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.modelstage .studioFocus{display:flex;justify-content:space-between;position:absolute;bottom:8px;left:10px;right:10px;pointer-events:none}
+.modelstage .studioFocus button{pointer-events:auto;display:flex;gap:6px;min-height:36px;align-items:center;justify-content:center;padding:6px 10px;font-size:11px;color:#e4e8ee;background:#0b1018d9;border:1px solid #c8d8ed36;touch-action:manipulation}
+.modelstage .studioFocus button:hover{background:#202933e6;border-color:#c8d8ed65}
+.modelstage .studioFocus button[aria-pressed=true]{background:#351f17ea;border-color:#ff905c;color:#ffb28b}
 .modelbar{display:flex;gap:5px;align-items:center;padding:4px 10px}
 .modelbar input{flex:1;min-width:0;accent-color:#ff804b}
 .model3d button{border:1px solid #ffffff24;background:#ffffff0c;border-radius:12px;color:inherit;font:600 12px system-ui;min-height:35px;padding:7px 9px;display:grid;place-items:center}

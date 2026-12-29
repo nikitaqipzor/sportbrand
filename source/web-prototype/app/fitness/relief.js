@@ -1,12 +1,12 @@
 // Shape the shared bind mesh once. All dimensions in the contour functions
 // are millimetres in the neutral A-pose, before any exercise is sampled.
+import { fitPalms } from "./grasp.js";
 import { BufferAttribute, MathUtils } from "three";
 const smooth = MathUtils.smoothstep;
 
 // A single midpoint per shared edge keeps the skin watertight. Only refine
-// the coarse regions of the torso and limbs. Fingers, toes and face already
-// have tightly spaced loops and separate deformations.
-function refine(geometry) {
+// the coarse regions, the silhouette of the head and the active grips.
+function refine(geometry, grips, face) {
   const attrs = geometry.attributes;
   const { position: pos, skinIndex, skinWeight } = attrs;
   const edges = new Map(),
@@ -18,11 +18,19 @@ function refine(geometry) {
     if (found !== undefined) return found;
     const x = Math.abs(pos.getX(i) + pos.getX(j)) * 0.5;
     const y = (pos.getY(i) + pos.getY(j)) * 0.5;
-    if (x > 0.47 || y > 0.56 || y < -0.75) return -1;
+    const hand = x > 0.47 && grips[Math.sign(pos.getX(i))];
+    const skull = face && y > 0.613 && x < 0.119;
+    if ((x > 0.47 && !hand) || (y > 0.56 && !skull) || y < -0.75) return -1;
     const dx = pos.getX(i) - pos.getX(j),
       dy = pos.getY(i) - pos.getY(j);
     const dz = pos.getZ(i) - pos.getZ(j);
-    const spacing = x < 0.19 && y > 0.1 ? 0.011 : 0.018;
+    const spacing = skull
+      ? 0.008
+      : hand
+        ? 0.006
+        : x < 0.19 && y > 0.1
+          ? 0.011
+          : 0.018;
     if (dx * dx + dy * dy + dz * dz < spacing * spacing) return -1;
     const idx = pos.count + pairs.length / 2;
     pairs.push(i, j);
@@ -97,6 +105,26 @@ function refine(geometry) {
       mass[top] = 0;
     }
     for (let c = 0; c < 4; c++) attrs.skinWeight.array[start + c] /= total;
+  }
+  // Project the new cranial midpoints onto the interpolated tangent planes.
+  // Preserve original landmarks, eye rims, and the occipital contact patch.
+  if (face) {
+    const n = attrs.normal;
+    for (let k = 0; k < pairs.length; k += 2) {
+      const i = pairs[k],
+        j = pairs[k + 1],
+        m = pos.count + k / 2;
+      if (attrs.position.getY(m) < 0.613 || attrs.position.getZ(m) < -0.057)
+        continue;
+      const h =
+        ((pos.getX(j) - pos.getX(i)) * (n.getX(j) - n.getX(i)) +
+          (pos.getY(j) - pos.getY(i)) * (n.getY(j) - n.getY(i)) +
+          (pos.getZ(j) - pos.getZ(i)) * (n.getZ(j) - n.getZ(i))) *
+        0.125;
+      for (let c = 0; c < 3; c++)
+        attrs.position.array[m * 3 + c] +=
+          n.array[m * 3 + c] * MathUtils.clamp(h, -0.0006, 0.0013);
+    }
   }
   geometry.setIndex(triangles);
 }
@@ -220,8 +248,9 @@ function leg(x, y, z) {
   return d * smooth(x, 10, 68);
 }
 
-export function applyRelief(geometry) {
-  refine(geometry);
+export function applyRelief(geometry, grips = {}, face = false) {
+  refine(geometry, grips, face);
+  if (grips[1] || grips[-1]) fitPalms(geometry, grips);
   const { position, normal } = geometry.attributes;
   // Planar midpoint subdivision alone changes area-weighted vertex normals.
   // Carry over only the change caused by the actual muscle displacement.

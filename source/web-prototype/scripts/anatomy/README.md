@@ -8,6 +8,6 @@ The optional generator requires Node and curl. It fetches five CC0 data files fr
 
 ## Coordinate system
 
-Rest coordinates in metres have Y up, Z forward and origin at the centre of the hip joints. The L suffix denotes the model's left, positive X. A hand tail is the centre of grasp, while the elbow-to-grasp length spans forearm and hand.
+Rest coordinates in metres have Y up, Z forward and origin at the centre of the hip joints. The L suffix denotes the model's left, positive X. The hand tail is the open-pose tracking landmark. A closed hand uses a separate cylinder centre aligned with the equipment and a radius-specific wrist offset.
 
-Positions, skinIndices, skinWeights, indices and gripDelta are flat numeric arrays. Apply gripDelta as a relative morph before skinning, scaled by the desired grasp amount. Skin indices reference bone order in bones, each entry with name, head and tail. Use shorts as the garment scalar per vertex.
+Positions, skinIndices, skinWeights and indices are flat numeric arrays. Skin indices reference bone order in bones, each entry with name, head and tail. The fingers object contains five chains per side, each with three rest segments (root, end) and sparse [vertex, weight, ...] blend pairs. The viewer applies these once in bind space for a closed hand. The eyes list identifies the two helper meshes. Use shorts as the garment scalar per vertex.

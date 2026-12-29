@@ -1,3 +1,4 @@
+import { fitSwivels } from "./swivel.mjs";
 // Right side in metres. Left side repeats in mirrored local space unless overridden.
 const { PI, sin, cos, sqrt, hypot, min, max } = Math;
 const add = (a, b, k = 1) => a.map((v, i) => v + b[i] * k);
@@ -36,7 +37,8 @@ export function upper(id, t, pattern) {
   // Separate concentric and eccentric timing, including optional isometric holds.
   const stroke = (pull, hold = 0) =>
     ease(t / pull) - ease((t - pull - hold) / (1 - pull - hold));
-  const props = [];
+  const props = [],
+    swivels = [];
   function rod(a, b, r = 0.018, color = metal) {
     props.push({ type: "rod", a, b, r, color });
   }
@@ -105,7 +107,8 @@ export function upper(id, t, pattern) {
     knee = step(hip, [0.177, -0.018, 1], thigh);
     ankle = step(knee, [0, -1, 0.125], shin);
     seat(z, h - 0.105);
-    if (back) box(local(0, 0.325, -0.16), [0.32, 0.62, 0.075], a);
+    if (back)
+      box(local(0, 0.325, id === 26 ? -0.1673 : -0.16), [0.32, 0.62, 0.075], a);
   }
   function reach(target, pole = [0.3, -1, -0.45]) {
     [elbow, hand] = joint(shoulder, target, pole, arm, fore);
@@ -131,9 +134,32 @@ export function upper(id, t, pattern) {
     if (other) rod(a, b, r, c);
     else pair(a, b, r, c);
   }
+  function swivel(s, pole, anchor, color) {
+    // Route an attachment that points back along the arm past the cuff.
+    const cuff = is(100, 103, 104, 113, 114, 483, 487) ? 1 : 0;
+    swivels.push({
+      s,
+      i: props.length,
+      pole,
+      anchor,
+      cuff,
+      bandEnd: id === 96,
+    });
+    rod(hand, hand, 0.019, pad);
+    if (!anchor) return;
+    rod(hand, anchor, 0.008, color);
+    for (let i = 0; i < 4; i++) rod(hand, hand, 0.006, pad);
+  }
   function wire(anchor, color = cable) {
-    grip(hand, anchor, 0.008, color);
-    grip(add(hand, [0, -0.064, 0]), add(hand, [0, 0.064, 0]), 0.019, pad);
+    const pole =
+      pattern === "lateral" || id === 48
+        ? [0, 0, 1]
+        : ["rotation", "row", "reverse", "chest", "fly"].includes(pattern) &&
+            !is(100, 480)
+          ? [0, 1, 0]
+          : [1, 0, 0];
+    swivel(1, pole, anchor, color);
+    if (!other) swivel(-1, pole, mirror(anchor), color);
   }
   function kettlebell() {
     const base = add(hand, [0, -0.143, -0.037]);
@@ -146,7 +172,7 @@ export function upper(id, t, pattern) {
     rod(add(hand, [-0.078, 0, 0]), add(hand, [0.078, 0, 0]), 0.014);
   }
   function suspension(a) {
-    wire([0.29, 2.31, 1.0 * a], band);
+    wire([id === 483 ? 0.53 : 0.29, 2.31, 1.0 * a], band);
   }
   function lean(a) {
     ankle = [0.14, 0.09, 0];
@@ -222,7 +248,7 @@ export function upper(id, t, pattern) {
         if (id === 2)
           grip(add(hand, [0, -0.09, 0]), add(hand, [0, 0.09, 0]), 0.02, pad);
       } else if (trx) suspension(1);
-      else wire([0.321, 1.36, -0.6], band);
+      else wire([is(102, 103, 104) ? 0.836 : 0.321, 1.36, -0.6], band);
       break;
     }
     case "fly":
@@ -310,9 +336,16 @@ export function upper(id, t, pattern) {
               pad,
             );
         } else {
-          swing(sagittal(a), sagittal(a + (is(111, 161) ? 0.081 : 0.194)));
-          if (id === 26) pair(hand, [0.385, 1.062, 0], 0.028);
-          else wire([0.22, 2.22, 1.035], is(111, 161) ? band : cable);
+          if (id === 26) {
+            // The levers pass outside the knees, with inward-facing handles.
+            swing(sagittal(a, 0.24), sagittal(a + 0.194, 0.224));
+            const end = add(hand, [0.089, 0, 0]);
+            pair(end, [0.459, 1.062, 0], 0.028);
+            pair(add(hand, [-0.065, 0, 0]), end, 0.019, pad);
+          } else {
+            swing(sagittal(a), sagittal(a + (is(111, 161) ? 0.081 : 0.194)));
+            wire([0.22, 2.22, 1.035], is(111, 161) ? band : cable);
+          }
         }
       } else {
         const w = is(393, 397) ? 0.36 : is(346, 399) ? 0.331 : 0.379;
@@ -354,7 +387,9 @@ export function upper(id, t, pattern) {
       if (id === 55) {
         sit(-0.06, 0, 0.53, true);
         reach([0.319, 0.785 - 0.365 * u, 0.113], [0.13, -0.2, -1]);
-        pair(hand, [0.39, 0.68, -0.316], 0.025);
+        const end = add(hand, [0.091, 0, 0]);
+        pair(end, [0.427, 0.68, -0.316], 0.025);
+        pair(add(hand, [-0.07, 0, 0]), end, 0.019, pad);
       } else {
         torso(1.214 - 0.335 * d, 0, is(14, 511) ? 0.127 + 0.261 * d : 0.024);
         knee = step(hip, [0.091, -1, is(14, 54) ? 0.15 : -0.12], thigh);
@@ -452,20 +487,24 @@ export function upper(id, t, pattern) {
         }
       } else if (is(22, 23, 24)) {
         sit(0.046);
-        box([0, 0.918, 0.175], [0.26, 0.318, 0.065]);
+        box([0, 0.918, 0.236], [0.26, 0.318, 0.065]);
       } else if (trx) lean(-0.936 + 0.476 * u);
       const w = face
         ? id === 97
           ? 0.157 + 0.217 * u
           : 0.105 + 0.206 * u
-        : is(19, 107)
-          ? 0.083
-          : is(20, 480)
-            ? 0.347
-            : 0.226;
+        : id === 107
+          ? 0.24
+          : id === 19
+            ? 0.083
+            : is(20, 480)
+              ? 0.347
+              : 0.226;
       const a = high ? 0.3 : is(24, 481) ? -0.498 : -0.234;
       function pull(progress) {
-        const d = 0.634 - 0.471 * progress;
+        // Finish just in front of the chest, including the upper lip of the V-grip.
+        const d =
+          0.634 - (id === 19 ? 0.423 : id === 20 ? 0.438 : 0.471) * progress;
         reach(
           local(
             w,
@@ -500,8 +539,8 @@ export function upper(id, t, pattern) {
         const eye = [0, hand[1], hand[2] + (erg || id === 20 ? 0 : 0.124)];
         if (erg || id === 20) cross(hand, w + 0.055, 0.016);
         else {
-          const top = add(hand, [0, 0.067, 0]);
-          const bottom = add(hand, [0, -0.067, 0]);
+          const top = add(hand, [0, 0.084, 0]);
+          const bottom = add(hand, [0, -0.084, 0]);
           grip(top, bottom, 0.017, pad);
           grip(top, eye, 0.011);
           grip(bottom, eye, 0.011);
@@ -517,7 +556,7 @@ export function upper(id, t, pattern) {
         box([0, 0.025, anchor[2]], [0.524, 0.05, 0.16]);
         ball(anchor, 0.053, pad);
       } else if (trx) suspension(1);
-      else if (id === 107) wire(ankle, band);
+      else if (id === 107) wire(add(ankle, [0.071, 0, 0]), band);
       else if (is(22, 23, 24))
         pair(hand, [0.461, high ? 1.736 : 0.232, 0.737], 0.028);
       else if (id === 633) rod(hand, [0, 0.108, 1.423], 0.012, band);
@@ -547,7 +586,14 @@ export function upper(id, t, pattern) {
         );
         torso(h[1], h[2], 1.517);
       }
-      if (support) box(local(0, 0.315, 0.16), [0.253, 0.562, 0.07], pitch);
+      if (id === 25) {
+        // Keep the chest pad and stand above the full arc of the load.
+        box(local(0, 0.426, 0.215), [0.232, 0.235, 0.054], pitch);
+        rod(local(0, 0.491, 0.236), [0, 0.982, 0.863], 0.031);
+        box([0, 0.492, 0.834], [0.072, 0.984, 0.072], 0, metal);
+        box([0, 0.024, 0.834], [0.682, 0.048, 0.126]);
+      } else if (support)
+        box(local(0, 0.315, 0.16), [0.253, 0.562, 0.07], pitch);
       const a = 0.039 + 0.979 * (id === 25 ? stroke(0.372, 0.183) : u);
       swing(sagittal(-a, is(403, 404) ? 0.405 : 0.215), sagittal(0.09));
       if (is(445, 446)) {
@@ -587,17 +633,33 @@ export function upper(id, t, pattern) {
         const height =
           shoulder[1] -
           (side ? 0.577 : 0.621) +
-          (side ? 0.32 : 0.353) * (id === 25 ? stroke(0.372, 0.183) : u);
+          (side ? 0.32 : id === 25 ? 0.288 : 0.3) *
+            (id === 25 ? stroke(0.372, 0.183) : u);
         const length = side ? 1.645 : 1.598;
         const z = pivot[2] + sqrt(length ** 2 - (height - pivot[1]) ** 2);
         reach([x, height, z], [side ? 0.687 : 0.211, -0.524, -1]);
-        const end = [pivot[0], hand[1], hand[2]],
-          axis = add(end, pivot, -1);
-        rod(pivot, end, 0.029);
-        if (!side) cross(hand, x + 0.044);
+        const handle = [pivot[0], hand[1], hand[2]];
+        const radial = unit(add(handle, pivot, -1));
+        // A rigid raised cross-grip rotates with the lever. This leaves the
+        // plate clear of the ribcage and, on the supported row, of the pad.
+        const riser = side ? 0 : id === 25 ? 0.251 : 0.135;
+        const end = add(handle, [0, -radial[2], radial[1]], riser);
+        const axis = add(end, pivot, -1);
         const front = step(end, axis, 0.122);
-        rod(end, front, 0.022);
-        rod(front, step(front, axis, 0.071), 0.16, pad);
+        if (side) {
+          const start = step(end, axis, -0.068);
+          rod(pivot, start, 0.029);
+          rod(start, front, 0.022);
+        } else {
+          rod(pivot, end, 0.029);
+          rod(end, handle, 0.02);
+          cross(hand, x + 0.055);
+          rod(end, front, 0.022);
+        }
+        rod(front, step(front, axis, 0.071), side ? 0.16 : 0.122, pad);
+        props.at(-1).plate = true;
+        box([pivot[0], 0.031, pivot[2]], [0.324, 0.062, 0.152]);
+        ball(pivot, 0.047, metal);
       }
       db = is(403, 404);
       if (id === 402) {
@@ -829,14 +891,14 @@ export function upper(id, t, pattern) {
         if (pvc) cross(hand, 0.782, 0.014, 0xece5da);
         db = is(394, 406);
         bar = id === 444;
-        turn = id === 406 ? PI * (1 - lift) : id === 33 ? PI / 2 : 0;
+        turn = id === 406 ? -PI * (1 - lift) : id === 33 ? PI / 2 : 0;
       }
       if (is(34, 114, 338, 339, 340, 341) || land) {
         const legs = other;
         rest();
         if (legs) Object.assign(other, legs);
       }
-      if (is(113, 114)) wire(ankle, band);
+      if (is(113, 114)) wire(add(ankle, [0.064, -0.06, 0.148]), band);
       break;
     }
     case "reverse":
@@ -857,13 +919,16 @@ export function upper(id, t, pattern) {
         0.108 +
         u * (y ? (id === 117 ? 2.046 : 2.234) : id === 116 ? 1.356 : 1.42);
       if (fly && id !== 409) {
-        const b = id === 258 ? 1.237 * u : 1.46 * u;
+        const b = id === 258 ? 1.237 * u : id === 96 ? 1.24 * u : 1.46 * u;
+        const foreAngle = id === 96 ? b - 0.155 : b + 0.157;
         swing(
           [sin(b), id === 96 ? 0.384 * u : 0, cos(b)],
-          [sin(b + 0.157), id === 96 ? 0.384 * u : 0, cos(b + 0.157)],
+          [sin(foreAngle), id === 96 ? 0.384 * u : 0, cos(foreAngle)],
         );
-      } else if (front) swing(sagittal(a), sagittal(a + 0.135));
-      else if (id === 392) swing([0.536, -cos(u * 1.442), sin(u * 1.442)]);
+      } else if (front) {
+        const clearance = is(37, 116) ? 0.176 : 0;
+        swing(sagittal(a, clearance), sagittal(a + 0.135, clearance));
+      } else if (id === 392) swing([0.536, -cos(u * 1.442), sin(u * 1.442)]);
       else swing(outward(a), outward(a + 0.117));
       if (id === 36) rest();
       if (id === 96) {
@@ -877,7 +942,9 @@ export function upper(id, t, pattern) {
           elbow: [elbow[0], 2 * shoulder[1] - elbow[1], elbow[2]],
           hand: [hand[0], 2 * shoulder[1] - hand[1], hand[2]],
         };
-        rod(hand, mirror(other.hand), 0.012, band);
+        rod(hand, mirror(other.hand), 0.009, band);
+        swivel(1, [0, 1, 0]);
+        swivel(-1, [0, 1, 0]);
       }
       if (is(95, 258)) cross(hand, hand[0], 0.011, band);
       if (is(28, 35)) pair(hand, [0.411, 1.036, -0.245], 0.025);
@@ -953,24 +1020,25 @@ export function upper(id, t, pattern) {
                 ? 0.034
                 : id === 45
                   ? 0.142
-                  : 0.09;
-        const reachOut =
-          id === 414
+                  : id === 46
+                    ? 0.238
+                    : 0.09;
+        const reachOut = is(47, 118, 119, 120)
+          ? 0.38
+          : id === 414
             ? -0.173
             : id === 45
               ? -0.105
               : id === 46
                 ? -0.159
-                : id === 119
-                  ? 0.046
-                  : 0.108;
+                : 0.108;
         const start =
           id === 43
             ? 0.936
             : is(118, 119, 120)
               ? 0.133
               : id === 46
-                ? 0.341
+                ? 0.489
                 : 0.295;
         const end =
           id === 43 ? 2.606 : id === 45 ? 2.338 : id === 119 ? 2.215 : 2.413;
@@ -987,7 +1055,10 @@ export function upper(id, t, pattern) {
         const rope = id === 49,
           reverse = id === 51;
         swing(
-          sagittal(id === 121 ? 0.052 : 0.144, reverse ? -0.128 : 0),
+          sagittal(
+            id === 121 ? 0.052 : 0.144,
+            is(52, 121) ? 0.37 : reverse ? -0.128 : 0,
+          ),
           sagittal(
             (reverse ? 1.734 : 1.923) - (reverse ? 1.52 : 1.649) * u,
             rope ? -0.317 + 0.554 * u : 0,
@@ -996,7 +1067,7 @@ export function upper(id, t, pattern) {
         if (rope) turn = PI / 2;
       } else if (kick) {
         swing(
-          sagittal(-1.279, id === 417 ? 0.309 : 0),
+          sagittal(-1.279, id === 123 ? 0.37 : id === 417 ? 0.309 : 0),
           sagittal(0.222 - 1.411 * u, id === 417 ? 0.089 : 0),
         );
       } else if (id === 485) swing(sagittal(1.62), sagittal(3.585 - 1.85 * u));
@@ -1034,8 +1105,11 @@ export function upper(id, t, pattern) {
           0.01,
           cable,
         );
-      } else if (id === 43) pair(hand, [0.387, 0.793, 0.347], 0.021);
-      else if (id === 48) wire([1.064, 1.974, 0]);
+      } else if (id === 43) {
+        const end = add(hand, [0.093, 0, 0]);
+        pair(end, [0.387, 0.793, 0.347], 0.021);
+        pair(add(hand, [-0.068, 0, 0]), end, 0.019, pad);
+      } else if (id === 48) wire([1.064, 1.974, 0]);
       else if (is(46, 49)) {
         const guide = [0, id === 46 ? 0.036 : 2.14, 0.767];
         const knot = step(
@@ -1043,11 +1117,18 @@ export function upper(id, t, pattern) {
           add(guide, [0, hand[1], hand[2]], -1),
           0.24,
         );
-        pair(hand, knot, 0.014, pad);
+        if (id === 46) {
+          const shaft = unit([0, elbow[2] - hand[2], hand[1] - elbow[1]]);
+          const tip = add(hand, shaft, 0.069);
+          pair(add(hand, shaft, -0.069), tip, 0.017, pad);
+          pair(tip, knot, 0.011, pad);
+        } else pair(hand, knot, 0.014, pad);
         rod(knot, guide, 0.008, cable);
       } else if (is(47, 118, 119, 120, 123))
         wire(
-          is(118, 119, 120) ? ankle : [0.184, 0.036, id === 123 ? 0.82 : 0.292],
+          is(118, 119, 120)
+            ? add(ankle, [0.067, -0.062, 0.132])
+            : [id === 123 ? 0.338 : 0.184, 0.036, id === 123 ? 0.82 : 0.292],
           id > 100 ? band : cable,
         );
       else if (is(52, 121))
@@ -1154,7 +1235,8 @@ export function upper(id, t, pattern) {
     default:
       throw Error("Unsupported upper pattern " + pattern);
   }
-  return {
+  return fitSwivels({
+    ...(swivels.length ? { swivels } : {}),
     root,
     pitch,
     yaw,
@@ -1177,5 +1259,5 @@ export function upper(id, t, pattern) {
     foot,
     other,
     props,
-  };
+  });
 }
