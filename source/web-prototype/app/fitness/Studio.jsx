@@ -1,11 +1,11 @@
 import Capture from "./Capture.jsx";
 import { applyCapture } from "./captureLocal.mjs";
 import {
-  recorded,
+  loadRecording,
   recordedIDs,
   recordedDuration,
   videoSource,
-} from "./recordings.mjs";
+} from "./recordingsBrowser.mjs";
 import { patterns } from "../../scripts/technique/patterns.mjs";
 import { useRef, useState, useEffect } from "react";
 import {
@@ -230,7 +230,10 @@ export default function Studio({ id, name, children }) {
     resize.observe(canvas);
     import("./renderScene.js")
       .then(async (mod) => {
-        const data = await mod.loadAthlete().catch(() => null);
+        const [data, recording] = await Promise.all([
+          mod.loadAthlete().catch(() => null),
+          real ? loadRecording(id) : Promise.resolve(null),
+        ]);
         if (stopped) return;
         setRig(!!data);
         scene = mod.mount(canvas, overlay.current, id, data, (t) => {
@@ -239,8 +242,8 @@ export default function Studio({ id, name, children }) {
             ? applyCapture(clip, t, base)
             : real
               ? source && !source.upperOnly && raw
-                ? applyCapture(source, t, base)
-                : recorded(id, t, base)
+                ? applyCapture(recording.clip, t, base)
+                : recording.sample(t, base)
               : base;
         });
         loop(0);

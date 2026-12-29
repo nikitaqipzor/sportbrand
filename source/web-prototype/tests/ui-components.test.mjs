@@ -7,11 +7,13 @@ import { fileURLToPath } from "node:url";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { createServer } from "vite";
+import { motionAssets } from "../scripts/motion-assets.mjs";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const vite = await createServer({
   appType: "custom",
   configFile: false,
+  plugins: [await motionAssets()],
   root,
   resolve: { alias: { "@": root } },
   server: { middlewareMode: true },

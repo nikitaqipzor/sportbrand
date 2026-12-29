@@ -1,5 +1,6 @@
 import { build } from "vite";
 import react from "@vitejs/plugin-react";
+import { motionAssets } from "./motion-assets.mjs";
 import { readdir, readFile, writeFile } from "node:fs/promises";
 import { createHash } from "node:crypto";
 
@@ -18,7 +19,7 @@ const gallery =
 try {
   await build({
     configFile: false,
-    plugins: [react()],
+    plugins: [react(), await motionAssets()],
     build: {
       outDir: "dist-web",
       emptyOutDir: true,

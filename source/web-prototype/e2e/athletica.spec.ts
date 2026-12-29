@@ -1,4 +1,5 @@
 import {test,expect,type Page} from '@playwright/test';
+import {readFile} from 'node:fs/promises';
 
 const button=(page:Page,name:string)=>page.getByRole('button',{name,exact:true});
 const nav=(page:Page,name:string)=>page.getByRole('navigation').getByRole('button',{name,exact:true}).click();
@@ -110,6 +111,21 @@ test('theme, backup round trip and invalid JSON rejection',async({page})=>{
   const input=page.locator('input[type=file][accept=".json"]');
   await input.setInputFiles({name:'invalid.json',mimeType:'application/json',buffer:Buffer.from('{}')});
   await expect(page.getByText('Заменить дневник?')).toHaveCount(0);
+  const saved=JSON.parse(await readFile((await file.path())!, 'utf8'));
+  for(const patch of [{excluded:'bad'},{days:'bad'},{pantry:[{id:'x',name:42}]},{favoriteFoods:{}},{focuses:{0:'legs'}},{food:{'2026-12-25':[{name:'Еда',protein:'bad'}]}}]) {
+    const damaged=structuredClone(saved);
+    Object.assign(damaged.data.prefs,patch);
+    await input.setInputFiles({name:'damaged.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(damaged))});
+    await expect(page.getByText('Файл дневника повреждён или несовместим',{exact:true})).toBeVisible();
+    await expect(page.getByText('Заменить дневник?')).toHaveCount(0);
+    await expect(button(page,'Тёмная')).toHaveAttribute('aria-pressed','true');
+  }
+  for(const patch of [{programDraft:{step:3,form:{days:'bad',sports:[]}}},{program:{start:'bad',end:'bad',weeks:4,autoExtend:true}}]) {
+    const damaged={...saved,data:{...saved.data,...patch}};
+    await input.setInputFiles({name:'damaged-cycle.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(damaged))});
+    await expect(page.getByText('Файл дневника повреждён или несовместим',{exact:true})).toBeVisible();
+    await expect(page.getByText('Заменить дневник?')).toHaveCount(0);
+  }
   await input.setInputFiles(await file.path());
   await expect(page.getByText('Заменить дневник?')).toBeVisible();
   await click(page,'Светлая');

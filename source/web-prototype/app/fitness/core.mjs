@@ -133,6 +133,10 @@ export function core(id, t, k) {
       pitch += 0.38 * u;
     }
     if (is(204, 496)) z = 0.081 * s;
+    if (id === 496) {
+      // Rock the shoulders around planted elbows without stretching the arms.
+      y += sqrt(0.315 ** 2 - z ** 2) - 0.315;
+    }
     if (id === 497) {
       // Pivot around the shoulder above the planted elbow. The pelvis
       // lifts as both knees move in, leaving space for the shins.
@@ -592,7 +596,10 @@ export function core(id, t, k) {
         const lift = start + (-1.99 - start) * u;
         leg(lift, lift);
       }
-      if (id === 497) {
+      if (id === 496) {
+        elbow = [shoulder[0], 0.28 + 0.526 * sin(0.21) - 0.315, 0.526 * cos(0.21)];
+        hand = link(elbow, [0, 0, 1], 0.35);
+      } else if (id === 497) {
         elbow = link(shoulder, [0, -1, 0], 0.315);
         hand = link(elbow, [-0.315, 0.026, 1], 0.35);
       } else if (low) {

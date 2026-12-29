@@ -4,6 +4,7 @@
 // Всё остальное — vinext, Cloudflare-плагин и симуляция D1/R2 биндингов
 // из .openai/hosting.json — работает без него.
 import vinext from "vinext";
+import { motionAssets } from "./scripts/motion-assets.mjs";
 import { defineConfig } from "vite";
 import hostingConfig from "./.openai/hosting.json";
 
@@ -57,6 +58,7 @@ export default defineConfig(async () => {
     },
     plugins: [
       vinext(),
+      await motionAssets(),
       cloudflare({
         viteEnvironment: { name: "rsc", childEnvironments: ["ssr"] },
         inspectorPort: false,

@@ -8,6 +8,24 @@ import { recorded } from "../app/fitness/recordings.mjs";
 
 const sample = (id, t) => recorded(id, t, pose(id, t));
 
+test("TRX body saw pivots around planted forearms without stretching limbs", () => {
+  const distance = (a, b) => Math.hypot(...a.map((v, i) => v - b[i]));
+  const start = pose(496, 0);
+  let travel = 0;
+  for (let i = 0; i <= 100; i++) {
+    const p = pose(496, i / 100);
+    for (const q of [p, p.other]) {
+      assert.ok(distance(q.elbow, start.elbow) < 1e-9);
+      assert.ok(distance(q.hand, start.hand) < 1e-9);
+      for (const [a, b, length] of [["shoulder", "elbow", 0.315], ["elbow", "hand", 0.35], ["hip", "knee", 0.447], ["knee", "ankle", 0.435]]) {
+        assert.ok(Math.abs(distance(q[a], q[b]) - length) < 1e-6, a + " to " + b);
+      }
+    }
+    travel = Math.max(travel, Math.abs(p.shoulder[2] - start.shoulder[2]));
+  }
+  assert.ok(travel > 0.08);
+});
+
 test("suspended feet follow the same radius around fixed TRX anchors", () => {
   for (const id of [495, 496, 497, 498]) {
     const straps = (t) => pose(id, t).props.filter((r) => r.color === 0xf2ac37);

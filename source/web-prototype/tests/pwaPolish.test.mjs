@@ -1,11 +1,12 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { once } from "node:events";
-import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, readdir, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import test from "node:test";
+import video from "../app/fitness/capture/video.json" with { type: "json" };
 
 test("repeated builds retain the gallery and invalidate only changed releases", async () => {
   const dir = await mkdtemp(join(tmpdir(), "athletica-pwa-"));
@@ -59,7 +60,7 @@ test(
     let active = 0;
     const server = createServer(async (req, res) => {
       const path = req.url === "/" ? "/index.html" : req.url;
-      if (!/^\/(?:index\.html|sw\.js|assets\/[123]\.js)$/.test(path))
+      if (!/^\/(?:index\.html|sw\.js|assets\/(?:[123]\.js|motion-\d+-[a-f0-9]{16}\.json))$/.test(path))
         return res.writeHead(404).end();
       try {
         const data = await readFile(releases[active] + path);
@@ -67,7 +68,7 @@ test(
           .writeHead(200, {
             "Content-Type": path.endsWith(".js")
               ? "text/javascript"
-              : "text/html",
+              : path.endsWith(".json") ? "application/json" : "text/html",
             "Cache-Control": "no-store",
           })
           .end(data);
@@ -82,6 +83,8 @@ test(
     });
     t.after(() => browser.close());
     const page = await browser.newPage();
+    const motionAsset = (await readdir(join(releases[0], 'assets'))).find(name => name.startsWith('motion-497-'));
+    assert.ok(motionAsset);
     await page.goto("http://127.0.0.1:" + server.address().port);
     await page.evaluate(async () => {
       await navigator.serviceWorker.register("/sw.js");
@@ -113,6 +116,10 @@ test(
       assert.equal(actual[0], active);
       assert.ok(actual[1].includes("App " + (active + 1)));
       assert.equal(actual[2].length, 2, JSON.stringify(actual));
+      // A clip never opened by the tab must remain available offline after
+      // installing a new worker, with its original source and motion frames.
+      const clip = await page.evaluate(async name => (await fetch('/assets/' + name)).json(), motionAsset);
+      assert.deepEqual(clip, video[497]);
       await page.context().setOffline(false);
     }
   },

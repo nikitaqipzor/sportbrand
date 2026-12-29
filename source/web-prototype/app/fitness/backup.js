@@ -1,10 +1,35 @@
 import { z } from "zod";
 import { get, initial, stamp } from "./model";
+import { defaults } from "./program";
 const day = z
   .string()
   .regex(/^\d{4}-\d\d-\d\d$/)
   .refine((v) => stamp(new Date(v + "T12:00:00")) === v);
 const id = z.number().int().positive();
+const amount = z.number().finite().nonnegative().nullish();
+const nutrients = { protein: amount, fat: amount, carbs: amount, kcal: amount };
+const food = z
+  .object({ name: z.string(), ...nutrients, grams: amount })
+  .passthrough();
+const strings = z.array(z.string());
+const profileFields = {
+  name: z.string(),
+  goal: z.string(),
+  sports: strings,
+  gear: strings,
+  limits: strings,
+  excluded: z.array(id),
+  preferred: z.array(id),
+  days: z.array(z.number().int().min(0).max(6)),
+  secondary: strings,
+  priorities: strings,
+  focuses: z.record(strings),
+  minutes: z.number().finite().positive(),
+  weeks: z.number().int().positive(),
+  autoExtend: z.boolean(),
+  painNow: z.boolean(),
+};
+const draftForm = z.object(profileFields).passthrough();
 const plan = z
   .object({
     title: z.string(),
@@ -36,10 +61,24 @@ const session = z
     items: z.array(item).min(1),
     title: z.string(),
     sport: z.string(),
+    archive: z.array(item).optional(),
   })
   .passthrough();
 const shape = z
   .object({
+    program: z
+      .object({
+        start: day,
+        end: day,
+        weeks: z.number().int().positive(),
+        autoExtend: z.boolean(),
+      })
+      .passthrough()
+      .nullish(),
+    programDraft: z
+      .object({ step: z.number().int().min(0).max(5), form: draftForm })
+      .passthrough()
+      .nullish(),
     chat: z
       .array(
         z.object({
@@ -59,10 +98,27 @@ const shape = z
         limits: z.array(z.string()),
         gear: z.array(z.string()),
         sports: z.array(z.string()),
-        food: z.record(
-          day,
-          z.array(z.object({ name: z.string() }).passthrough()),
-        ),
+        excluded: z.array(id).optional(),
+        preferred: z.array(id).optional(),
+        days: z.array(z.number().int().min(0).max(6)).optional(),
+        secondary: z.array(z.string()).optional(),
+        priorities: z.array(z.string()).optional(),
+        focuses: z.record(z.array(z.string())).optional(),
+        pantry: z
+          .array(
+            food.extend({
+              id: z.union([z.string(), id]),
+              ingredients: z.array(food).optional(),
+            }),
+          )
+          .optional(),
+        favoriteFoods: z.array(z.union([z.string(), id])).optional(),
+        water: z.record(day, z.number().finite().nonnegative()).optional(),
+        nutrientGoals: z.object(nutrients).passthrough().optional(),
+        proteinGoal: amount,
+        rest: z.number().finite().nonnegative().optional(),
+        theme: z.enum(["light", "dark"]).optional(),
+        food: z.record(day, z.array(food)),
         checkins: z.record(
           day,
           z
@@ -118,6 +174,10 @@ export function validate(raw) {
   if (!parsed.success) throw Error("Файл дневника повреждён или несовместим");
   const s = parsed.data,
     custom = new Set(s.custom?.map((x) => x.id));
+  // Missing fields in earlier exports receive the same defaults as onboarding.
+  // Explicit malformed values still override defaults and are rejected.
+  if (!draftForm.safeParse({ ...defaults(s.prefs), ...s.prefs }).success)
+    throw Error("Файл дневника повреждён или несовместим");
   const ids = [
     ...s.favorite,
     ...s.recent,
@@ -135,7 +195,11 @@ export function validate(raw) {
     new Set(s.history.map((w) => w.id)).size !== s.history.length
   )
     throw Error("Проверьте занятия и номера упражнений");
-  return { ...initial(stamp()), ...s };
+  return {
+    ...initial(stamp()),
+    ...s,
+    prefs: { ...defaults(s.prefs), ...s.prefs },
+  };
 }
 export const pack = (data) =>
   JSON.stringify({ version: 4, savedAt: new Date().toISOString(), data });
