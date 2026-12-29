@@ -27,32 +27,37 @@ function field(region, x, y, z, arm, fore, leg, shin) {
         (z - 0.063) * 23,
       );
     case "chest": {
-      const outer = 0.17 - Math.max(0, y - 0.425) * 0.39;
-      const edge = 0.353 + 2.8 * sq(x - 0.058) + 0.31 * Math.max(0, x - 0.106);
+      const fold = 0.358 + 3.3 * sq(x - 0.065) + 0.55 * Math.max(0, x - 0.122);
+      const clavicle = 0.53 - 0.22 * x - 0.017 * Math.exp(-sq(x / 0.042));
       return Math.min(
-        (x - 0.009) * 55,
-        (outer - x) * 35,
-        (y - edge) * 35,
-        (0.525 - 0.23 * x - y) * 34,
-        (z - 0.044) * 14,
+        (x - 0.006 - 0.31 * Math.max(0, 0.396 - y)) * 67,
+        oval((x - 0.083) / 0.097, (y - 0.441 - 0.11 * (x - 0.08)) / 0.096) *
+          2.1,
+        (y - fold) * 45,
+        (clavicle - y) * 43,
+        (z - 0.039) * 19,
       );
     }
     case "back": {
-      const lower = 0.188 + 0.78 * x + 1.07 * sq(x - 0.05);
       const lat = Math.min(
-        y - lower,
-        0.466 - y + x * 0.12,
-        0.084 + 0.27 * (y - 0.13) - x,
+        y - (0.146 + 1.06 * x + 0.77 * sq(x - 0.089)),
+        0.372 + 0.58 * x - y,
+        0.064 + 0.37 * (y - 0.128) - x,
+        x - 0.016 - 0.2 * Math.max(0, y - 0.276),
       );
       const upper = Math.min(
-        0.538 - y - x * 0.29,
-        y - 0.27 - 0.63 * x,
-        0.152 - x,
+        0.568 - y - x * 0.56,
+        y - 0.301 - 0.78 * x,
+        0.151 - x,
+        x - 0.006,
+      );
+      const blade = oval(
+        (x - 0.113) / 0.059,
+        (y - 0.456 + 0.16 * (x - 0.115)) / 0.042,
       );
       return Math.min(
-        Math.max(lat, upper) * 32,
-        (x - 0.012) * 40,
-        (0.006 - z) * 18,
+        Math.max(lat * 54, upper * 55, 1.7 * blade),
+        (-0.009 - z) * 24,
       );
     }
     case "trap":
@@ -64,8 +69,16 @@ function field(region, x, y, z, arm, fore, leg, shin) {
         (x - 0.006) * 60,
       );
     case "core": {
-      const abs = Math.min(0.347 - y, 0.081 + (y - 0.25) * 0.06 - x);
-      const side = Math.min(0.34 - y - x * 0.27, 0.152 - x, x - 0.09);
+      const abs = Math.min(
+        0.343 - y - 1.8 * sq(x - 0.041),
+        0.072 + (y - 0.25) * 0.062 - x,
+      );
+      const side = Math.min(
+        0.34 - y - x * 0.27,
+        0.16 - x,
+        x - 0.086,
+        y - 0.115 - 0.39 * (x - 0.08),
+      );
       return Math.min(
         Math.max(abs, side) * 39,
         (y - 0.101) * 30,
@@ -75,9 +88,9 @@ function field(region, x, y, z, arm, fore, leg, shin) {
     }
     case "shoulder":
       return Math.min(
-        (0.355 - arm.u - Math.abs(z)) * 7,
-        (x - 0.155 - 0.5 * Math.max(0, 0.46 - y)) * 30,
-        (y - 0.427) * 35 + Math.max(0, arm.l * 7),
+        (0.427 - arm.u - Math.abs(z) * 1.78) * 9,
+        (x - 0.149 - 0.81 * Math.max(0, 0.49 - y)) * 41,
+        (y - 0.412) * 35 + Math.max(0, arm.l * 15),
       );
     case "biceps":
     case "triceps": {
@@ -96,17 +109,13 @@ function field(region, x, y, z, arm, fore, leg, shin) {
     case "quad": {
       const u = leg.u,
         l = leg.l;
-      const outer = oval((u - 0.39) / 0.448, (l - 0.056) / 0.075);
-      const inner = oval((u - 0.565) / 0.345, (l + 0.035) / 0.06);
-      const center = oval((u - 0.445) / 0.4, (l + 0.003) / 0.062);
-      const blend = (a, b) =>
-        Math.max(a, b) + 0.7 * sq(Math.max(0, 1 - Math.abs(a - b) / 2.8));
+      const outer = oval((u - 0.43) / 0.39, (l - 0.053 + 0.018 * u) / 0.052);
+      const inner = oval((u - 0.618) / 0.282, (l + 0.039) / 0.042);
+      const center = oval((u - 0.442) / 0.393, (l + 0.002) / 0.048);
       return Math.min(
-        1.5 * blend(outer, Math.max(inner, center)),
-        (leg.f + 0.008) * 19,
-        (u - 0.08) * 8,
-        (u - 0.17 + 5 * l) * 9,
-        (0.865 - u - 0.27 * l) * 10,
+        1.87 * Math.max(outer, inner, center),
+        (leg.f + 0.008 + 0.19 * l) * 28,
+        (u - 0.137 + 0.81 * l) * 10,
       );
     }
     case "hamstring":

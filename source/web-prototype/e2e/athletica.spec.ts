@@ -329,6 +329,9 @@ test('3D exercise on mobile: controls, full viewport, catalog and offline',async
   await expect(panel).toBeVisible()
   await expect.poll(async()=>Math.round((await panel.boundingBox())?.height||0)).toBe(844)
   await click(page,'Сзади')
+  await expect(button(page,'Углы суставов')).toHaveAttribute('aria-pressed','false')
+  await click(page,'Углы суставов')
+  await expect(button(page,'Углы суставов')).toHaveAttribute('aria-pressed','true')
   await click(page,'Углы суставов')
   await expect(button(page,'Углы суставов')).toHaveAttribute('aria-pressed','false')
   await page.keyboard.press('Escape')
@@ -342,6 +345,31 @@ test('3D exercise on mobile: controls, full viewport, catalog and offline',async
   await expect(stage.getByText('Загрузка 3D…')).toHaveCount(0)
   await expect(button(page,'Пауза 3D')).toBeVisible()
   await context.setOffline(false)
+})
+
+test('two fingers scale the paused frame without rotating it', async ({page, context}) => {
+  await page.setViewportSize({width:390,height:844})
+  await demo(page)
+  await page.goto('/?demo=squat#3d-426')
+  await click(page,'Пауза 3D')
+  await click(page,'Развернуть 3D')
+  const stage=page.locator('.modelwide .modelstage')
+  const box=await stage.boundingBox()
+  if (!box) throw Error("Missing studio")
+  const phase=await page.getByLabel('Фаза движения').inputValue()
+  const x=box.x+box.width/2, y=box.y+box.height/2
+  const touchPoints=(a:number)=>[{x:x-a,y,id:1},{x:x+a,y,id:2}]
+  const client=await context.newCDPSession(page)
+  await client.send('Emulation.setTouchEmulationEnabled',{enabled:true,maxTouchPoints:2})
+  const original=await stage.screenshot()
+  await client.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:touchPoints(50)})
+  await client.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:touchPoints(60)})
+  await client.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]})
+  await expect.poll(async()=> (await stage.screenshot()).equals(original)).toBe(false)
+  await click(page,'Отдалить')
+  await expect.poll(async()=> (await stage.screenshot()).equals(original)).toBe(true)
+  await expect(page.getByLabel('Фаза движения')).toHaveValue(phase)
+  await client.detach()
 })
 
 test('3D movement gallery covers each sport and close-up articulation',async({page},info)=>{

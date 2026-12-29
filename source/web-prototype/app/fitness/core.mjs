@@ -123,14 +123,15 @@ export function core(id, t, k) {
       : onFeet
         ? 0.614
         : low && !onBall
-          ? 0.28
+          ? (is(198,474,495,496) ? 0.25 : id === 203 ? 0.229 : id === 204 ? 0.265 : 0.28)
           : k === "climber"
             ? 0.518
             : 0.445;
     pitch = H - (bear ? 0.21 : onFeet ? 0.11 : low && !onBall ? 0.21 : 0.36);
     if (id === 382 || id === 267) {
       y += 0.42 * u;
-      pitch += 0.38 * u;
+      // Keep the hand target reachable at the apex of the pike.
+      pitch = Math.acos(((onFeet ? 0.672 : 0.630) - y) / 0.526);
     }
     if (is(204, 496)) z = 0.081 * s;
     if (id === 496) {
@@ -167,7 +168,8 @@ export function core(id, t, k) {
     y = 0.46;
   } else if (k === "back" || prone) {
     pitch = H - (prone ? 0 : 0.24 * u);
-    y = k === "massage" ? 0.27 : 0.15;
+    if (id === 471 || id === 700) pitch -= 0.093;
+    y = k === "massage" ? 0.27 : is(471, 700) ? 0.162 : 0.15;
     z = k === "massage" ? 0.08 * s : 0;
     focus = "back";
   } else if (k === "crab") {
@@ -199,7 +201,7 @@ export function core(id, t, k) {
     pitch = H - 0.19;
     y = 0.68;
   }
-  if (id === 474) y = 0.302;
+  if (id === 204) pitch += 0.024;
   if (id === 203) pitch -= 0.036;
   if (id === 475) roll = -H + 0.237;
   if (id === 383) {
@@ -473,7 +475,7 @@ export function core(id, t, k) {
             ];
             stance(target, [0.126, 0, 1]);
           }
-          foot = (0.23 * sweep + 0.76 * stage(0.76, 0.86)) * (1 - step);
+          foot = 0.855 * stage(0.76, 0.86) * (1 - step);
         }
       }
       if (id === 244) {
@@ -566,7 +568,7 @@ export function core(id, t, k) {
       if (trx) {
         // The feet trace an arc around the bar. Calibrate the strap length
         // at rest, including the different hip height for the push-up.
-        const restY = id === 498 ? 0.518 : 0.28;
+        const restY = id === 498 ? 0.518 : is(495,496) ? 0.25 : 0.28;
         const restZ = 0.97 - sqrt(0.875 ** 2 - (restY - legY) ** 2);
         const length2 = id === 497 ? 1.412 ** 2 : (1.72 - legY) ** 2 + restZ ** 2;
         // In a body saw both feet travel with the pelvis.
@@ -597,7 +599,7 @@ export function core(id, t, k) {
         leg(lift, lift);
       }
       if (id === 496) {
-        elbow = [shoulder[0], 0.28 + 0.526 * sin(0.21) - 0.315, 0.526 * cos(0.21)];
+        elbow = [shoulder[0], 0.25 + 0.526 * sin(0.21) - 0.315, 0.526 * cos(0.21)];
         hand = link(elbow, [0, 0, 1], 0.35);
       } else if (id === 497) {
         elbow = link(shoulder, [0, -1, 0], 0.315);
@@ -667,11 +669,14 @@ export function core(id, t, k) {
       } else if (id === 475) grip(local(0.139, 0.121, 0.139));
       else arm(PI - (id === 216 ? 1.66 * u : 0));
     } else if (prone || k === "back") {
-      leg(-H - 0.27 * u, -H - 0.27 * u);
-      arm(H + 0.29 * u);
-      foot = 1.34;
+      const extension = id === 700 ? 0 : 0.27 * u;
+      leg(-H - extension, -H - extension);
+      arm(H + (id === 700 ? 0 : 0.29 * u));
+      // Extend the ankle as the prone leg comes to rest on the mat.
+      foot = (is(471, 700) ? 2.022 : 2.04) - 0.7 * Math.max(0, Math.min(1, (ankle[1] - 0.15) / 0.126));
       if (id === 243) {
         leg(-0.91, -0.91);
+        foot = 2.093;
         grip(local(0.12, 0.472, 0.156));
       }
     } else if (k === "crab") {
@@ -687,7 +692,7 @@ export function core(id, t, k) {
       if (half && sign > 0) stance([0.14, 0.09, 0.45]);
       else {
         stance([0.15, 0.084, -0.408], [0, -1, 0.19]);
-        foot = 1.31;
+        foot = 2.406;
       }
     }
     if (k === "bend") grip(local(0.109, 0.648, 0.125));
@@ -767,7 +772,10 @@ export function core(id, t, k) {
       stance([0.167, 0.089, 0.486], [0.09, 1, 0.12]);
       grip(local(0.099, 0.713, 0.094), [1, 0.08, 0.14]);
     }
-    if (id === 575 && sign > 0) leg(-1.26, -1.48, 1.3);
+    if (id === 575 && sign > 0) {
+      leg(-1.26, -1.48, 1.3);
+      foot = 2.02;
+    }
     if (id === 580 && sign > 0) {
       stance([0.19, 0.152, 0.066 * s]);
       foot = 0.079 * s;

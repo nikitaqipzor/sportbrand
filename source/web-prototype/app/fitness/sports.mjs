@@ -71,7 +71,10 @@ function transform(p, heading, bank, offset, twist = 0) {
       o.b = convert(o.b);
     }
   }
-  const axis = (v) => orient(pitch(rotateY(v, twist), p.pitch));
+  // All three Euler components must come from one unmodified basis.
+  // Reading the new pitch while computing roll spins the shoulders near 90°.
+  const initialPitch = p.pitch;
+  const axis = (v) => orient(pitch(rotateY(v, twist), initialPitch));
   const [x, y, z] = axis([0, 0, 1]);
   p.pitch = Math.atan2(-y, z);
   p.yaw = Math.asin(max(-1, min(1, x)));
@@ -353,7 +356,6 @@ export function sports(id, t, pattern) {
   let lean = 0,
     focus = "quad";
   let ballAt;
-  const landing = 1 - u;
   const forwardSled = is(631, 632),
     drag = between(630, 632);
   const split = is(362, 363, 364, 827, 828, 829, 831, 815, 818, 627);
@@ -673,7 +675,7 @@ export function sports(id, t, pattern) {
       ? [0, 2.345, 1.274]
       : [
           0,
-          id === 357 ? 0.127 : id === 803 ? 0.124 : 1.374,
+          id === 357 ? 0.143 : id === 803 ? 0.124 : 1.374,
           id === 356 ? -1.27 : 1.357,
         ];
     if (id === 804) from[2] = 0.216;
@@ -729,7 +731,17 @@ export function sports(id, t, pattern) {
             : id === 803 || id === 357
               ? 0
               : 0.161) * handFlight;
-    } else ballAt = blend(end, from, ease((t - 0.71) / 0.29));
+    } else {
+      const recovery = ease((t - 0.71) / 0.29);
+      ballAt = blend(end, from, recovery);
+      // Return the ball around the chest instead of drawing the wrist
+      // through the shoulder at the end of a slam.
+      if (id === 357) {
+        const rise = (t-0.71)/0.29;
+        ballAt = blend(end,from,rise);
+        ballAt[1] = from[1] - (from[1]-end[1])*(1-rise)**2;
+      }
+    }
     if (is(845, 847, 848, 849)) {
       const contact = jumpHeight / 0.205;
       ballAt = [0, 1.24 + 0.93 * u + 0.205 * contact, 0.36 - 0.16 * u];
@@ -812,8 +824,7 @@ export function sports(id, t, pattern) {
         phase -
         rhythm * wave +
         (s < 0 && !breast && !fly && id !== 731 ? PI : 0);
-      const tuck = flip ? u : between(754, 758) ? 0.941 * u : 0,
-        stroke = sin(a * (is(735, 736) ? 2 : 1));
+      const tuck = flip ? u : between(754, 758) ? 0.941 * u : 0;
       const kick = breast
         ? 0.5 +
           0.5 *
@@ -1103,9 +1114,17 @@ export function sports(id, t, pattern) {
           ball(add(world(hand, s), [0, 0.072 + 0.325 * u, 0]), 0.034, 0xcdef53);
       } else if (throwing || hold) {
         const aim = world(ballAt, s);
-        aim[0] += 0.104;
+        aim[0] += id === 357 ? 0.1885 : 0.104;
         aim[1] -= 0.044;
         aim[2] -= 0.062;
+        if (id === 357 && t >= 0.67) {
+          // Let the ball rebound back into reach. Extending both arms to
+          // chase it all the way to the floor makes the elbows snap straight.
+          const catchPhase = ease((t-0.71)/0.135);
+          const approach = ease((t - 0.67) / 0.04);
+          aim[1] += approach * max(0, 0.924 + 0.264 * catchPhase - aim[1]);
+          aim[2] += approach * min(0, 0.541 + 0.076 * catchPhase - aim[2]);
+        }
         if (is(806, 811, 817) && t < 0.18) aim[1] = max(0.77, aim[1]);
         if (oneHand && s !== toLeft) arm([0.357, 1.164, 0.416]);
         else arm(aim, overhead ? [1, -0.44, -0.366] : [0.415, -1, -0.335]);
@@ -1217,6 +1236,7 @@ export function sports(id, t, pattern) {
     {
       neck,
       headTurn,
+      water,
       ...p,
       other,
       props,

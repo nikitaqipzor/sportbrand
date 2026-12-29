@@ -169,9 +169,12 @@ export function lower(id, t, pattern) {
         rod(mirrored(q.knee), [-0.18, 0.49, 1.06], 0.024, band);
       };
     } else if (id === 328)
-      arms = (p) => (p.s > 0 ? rack(p) : p.arm(1.49, 1.76, 0.163));
+      arms = (p) =>
+        p.s > 0
+          ? p.reach(0.281, 0.59, 0.141, [0.2, -1, 0.3])
+          : p.arm(1.49, 1.76, 0.163);
     else if (id === 329)
-      arms = (p) => p.reach(0.269, 0.562, 0.14, [0.33, 0, 1]);
+      arms = (p) => p.reach(0.269, 0.562, 0.14, [0.2, -1, 0.3]);
     else if (id === 368) arms = (p) => p.reach(0.126, 0.411, 0.268);
     else if (id === 636) arms = carry;
     else if (id === 637) arms = (p) => p.reach(0.183, 0.519, 0.221);
@@ -266,8 +269,10 @@ export function lower(id, t, pattern) {
     if (is(64, 65, 450, 451, 452)) {
       bar = true;
       arms = back;
-    } else if (is(420, 421, 422)) db = true;
-    else if (is(128, 129)) arms = (p) => p.reach(0.372, 0.532, 0.069);
+    } else if (is(420, 421, 422)) {
+      db = true;
+      arms = (p) => p.arm(0.04, 0.18, 0.236);
+    } else if (is(128, 129)) arms = (p) => p.reach(0.372, 0.532, 0.069);
     else if (id === 642) arms = carry;
     else if (id === 651) arms = landmine;
     else if (id === 179)
@@ -345,11 +350,7 @@ export function lower(id, t, pattern) {
     box([0, 0.19, z], [0.48, 0.095, 0.39]);
     box([0, 0.478, z - 0.336], [0.47, 0.75, 0.08], pitch);
     box(
-      add(
-        footpos,
-        [0, sin(theta), cos(theta)],
-        contact + 0.03,
-      ),
+      add(footpos, [0, sin(theta), cos(theta)], contact + 0.03),
       [0.59, 0.5, 0.06],
       -theta,
     );
@@ -466,7 +467,7 @@ export function lower(id, t, pattern) {
   } else if (kind("clams")) {
     focus = "glute";
     roll = PI / 2;
-    y = 0.237;
+    y = 0.25;
     legs = (p) => {
       p.hip = [0, y + p.s * 0.102, 0];
       const f = p.s === 1 ? u * (id === 137 ? 0.67 : 1) : 0;
@@ -489,9 +490,6 @@ export function lower(id, t, pattern) {
     focus = curl ? "hamstring" : "glute";
     const f = curl ? 0.81 : u,
       sy = elevated ? 0.484 : 0.139;
-    y = elevated ? 0.243 + 0.246 * f : 0.141 + (feet ? 0.415 : 0.284) * f;
-    pitch = -PI / 2 + Math.asin((sy - y) / 0.526);
-    z = -0.518 - 0.526 * sin(pitch);
     const az = curl
       ? 0.824 - 0.372 * u
       : feet
@@ -499,10 +497,28 @@ export function lower(id, t, pattern) {
         : elevated
           ? 0.507
           : 0.42;
-    const ay = is(493, 494) ? 0.369 : feet ? 0.464 : 0.092;
+    const ay = is(493, 494) ? 0.369 : feet ? 0.4635 : 0.092;
+    y = elevated ? 0.243 + 0.246 * f : 0.141 + 0.284 * f;
+    if (feet) {
+      // In the top position the trunk and thigh form a single segment.
+      // Solve its angle against the actual heel support before applying
+      // the hip lift. During a curl the support travels with the ball.
+      const length = 0.526 + 0.44;
+      const span = hypot(az + 0.518, ay - sy);
+      const incline = Math.atan2(ay - sy, az + 0.518);
+      const bend = Math.acos(
+        min(1, (length ** 2 + span ** 2 - 0.435 ** 2) / (2 * span * length)),
+      );
+      const top = sy + 0.526 * sin(incline + bend);
+      y = curl ? top : 0.141 + (top - 0.141) * u;
+    }
+    pitch = -PI / 2 + Math.asin((sy - y) / 0.526);
+    z = -0.518 - 0.526 * sin(pitch);
     legs = (p) =>
       is(462, 389) && p.s < 0
-        ? p.leg(1.77, 1.68)
+        ? id === 389
+          ? p.leg(1.84, 1.75)
+          : p.leg(1.77, 1.68)
         : p.place(id === 133 ? 0.208 : 0.157, ay, az, feet ? -0.72 : 0, [
             id === 133 ? 0.45 : 0.1,
             1,
@@ -523,7 +539,12 @@ export function lower(id, t, pattern) {
     } else if (is(437, 438)) {
       bar = true;
       arms = (p) => p.to([0.274, y + 0.14, z + 0.01], [0.56, -1, 0]);
-    } else arms = (p) => p.to([0.284, sy - 0.064, 0.115], [0.5, -1, 0]);
+    } else
+      arms = (p) =>
+        p.to(
+          elevated ? [0.284, sy - 0.064, 0.115] : [0.284, sy - 0.035, 0.121],
+          [0.5, -1, 0],
+        );
   } else if (kind("hinge", "swing", "clean")) {
     focus = "hamstring";
     const lift = is(175, 323, 324, 326, 367, 432, 433, 640, 645, 185),
@@ -566,7 +587,8 @@ export function lower(id, t, pattern) {
           ? p.place(0.149, 0.116, 0.255, -0.34)
           : p.place(0.151, 0.092, -0.117);
       arms = (p) => p.arm(0.213 + 0.82 * v, 0.294 + 0.85 * v);
-    } else if (id === 606) arms = (p) => p.arm(1.39 * f, 1.52 * f, 0.131);
+    } else if (id === 424) arms = (p) => p.arm(0.04, 0.18, 0.245);
+    else if (id === 606) arms = (p) => p.arm(1.39 * f, 1.52 * f, 0.131);
     else if (id === 326)
       arms = (p) =>
         p.s === 1 ? p.to([0.322, -0.325, 0.154]) : p.arm(0.33, 0.57, 0.56);
@@ -725,6 +747,9 @@ export function lower(id, t, pattern) {
       side = is(585, 592, 596, 598);
 
     const step = is(588, 589, 590) ? 0.215 : 0;
+    // Short single-leg hops have a shallow loading phase and a much
+    // quicker return to the ground than the two-foot box jump.
+    const singleHop = is(595, 596);
 
     const pair = step || side || is(584, 591, 593, 595, 597, 600, 601, 602);
     const phase = pair
@@ -742,7 +767,11 @@ export function lower(id, t, pattern) {
       flight = 4 * lift * (1 - lift);
     const travel = t < 0.5 ? lift : 1 - lift;
     const r = is(589, 590) ? 1 - travel : travel;
-    const swing = sin(PI * lift) ** 2;
+    // On the paired hops the arm drive begins in the loading phase.
+    // Delaying it until take-off compressed the swing into only a few frames.
+    const swing = is(588, 595, 596)
+      ? sin(PI * phase) ** 2
+      : sin(PI * lift) ** 2;
     if (step) box([0, step / 2, 0.354], [0.56, step, 0.468]);
     if (is(584, 585))
       box(
@@ -756,21 +785,23 @@ export function lower(id, t, pattern) {
         ? 0.054
         : pogo
           ? 0.096
-          : id === 589 && t < 0.5
-            ? 0.082
-            : id === 590 && t > 0.5
-              ? 0.349
-              : id === 602
-                ? 0.302
-                : pair
-                  ? 0.239
-                  : 0.349) *
+          : singleHop
+            ? 0.116
+            : id === 589 && t < 0.5
+              ? 0.082
+              : id === 590 && t > 0.5
+                ? 0.349
+                : id === 602
+                  ? 0.302
+                  : pair
+                    ? 0.239
+                    : 0.349) *
         flight +
       step * r;
     x = side ? 0.41 * (r - 0.5) : 0;
     z = step || is(584, 591, 595, 597, 602) ? 0.64 * (r - 0.5) : 0;
-    y = 0.956 - (pogo ? 0.046 : 0.274) * f + offset;
-    pitch = 0.434 * f;
+    y = 0.956 - (pogo ? 0.046 : singleHop ? 0.176 : 0.274) * f + offset;
+    pitch = (singleHop ? 0.29 : 0.434) * f;
     if (id === 600) {
       yaw = PI * travel;
       pitch = 0;
@@ -785,8 +816,10 @@ export function lower(id, t, pattern) {
       is(592, 597, 601)
         ? p.arm(p.s * (2 * r - 1) * 0.986, 0.783 + p.s * (2 * r - 1) * 0.975)
         : p.arm(
-            -0.55 * f + (pogo ? 0.56 : pair ? 0.84 : 1.81) * swing,
-            0.067 + (pogo ? 0.61 : pair ? 0.87 : 1.84) * swing,
+            -(singleHop ? 0.36 : 0.55) * f +
+              (pogo ? 0.56 : singleHop ? 0.51 : pair ? 0.84 : 1.81) * swing,
+            0.067 +
+              (pogo ? 0.61 : singleHop ? 0.56 : pair ? 0.87 : 1.84) * swing,
           );
   } else {
     focus = kind("standingcurl") ? "hamstring" : "glute";
@@ -883,6 +916,22 @@ export function lower(id, t, pattern) {
     };
     legs(p);
     arms(p);
+    if (is(323, 324, 325)) {
+      // Keep both palms on the short horizontal section of the bell.
+      // Resolve reach vertically, so the IK length limit cannot push them apart.
+      const x = 0.054;
+      // Keep the bell in front of both thighs throughout the hinge.
+      const z =
+        id === 323
+          ? 0.254 + 0.046 * sin((PI * pitch) / 0.97)
+          : id === 324
+            ? 0.193
+            : 0.253 - 0.083 * min(1, pitch);
+      const drop = sqrt(
+        0.664 ** 2 - (x - p.shoulder[0]) ** 2 - (z - p.shoulder[2]) ** 2,
+      );
+      p.to([x, p.shoulder[1] - drop, z]);
+    }
     if (yaw)
       for (const k of ["hip", "knee", "ankle", "shoulder", "elbow", "hand"]) {
         const [a, b, c] = p[k];
@@ -984,22 +1033,7 @@ export function lower(id, t, pattern) {
       rod(base, add(top, [sign * hornWidth, 0, 0]), 0.016);
       rod(base, add(bottom, [sign * 0.05, 0.044, 0]), 0.016);
     }
-  } else if (
-    is(
-      323,
-      324,
-      325,
-      326,
-      328,
-      329,
-      334,
-      335,
-      336,
-      337,
-      342,
-      343,
-    )
-  ) {
+  } else if (is(323, 324, 325, 326, 328, 329, 334, 335, 336, 337, 342, 343)) {
     const hands =
       id === 329
         ? [p.hand, mirrored(q.hand)]
@@ -1007,14 +1041,19 @@ export function lower(id, t, pattern) {
           ? [p.hand]
           : [midpoint];
     for (const h of hands) {
-      const bottom = add(h, [0, -0.121, 0]);
+      const bottom = add(h, [0, is(323, 324, 325) ? -0.144 : -0.121, 0]);
       ball(bottom, 0.101, pad);
       rod(bottom, h, 0.02);
-      line(h, 0.077, 0.016);
+      line(h, is(323, 324, 325) ? 0.127 : 0.077, 0.016);
     }
   }
   return {
     ...p,
+    // The occiput stays on the floor in a supine bridge. Hip thrusts
+    // supported on a bench keep their independent head trajectory.
+    ...(kind("bridge") && !is(79, 134, 437)
+      ? { headRest: [0, 0.093, -0.657] }
+      : {}),
     other: q,
     root: [x, y, z],
     pitch,

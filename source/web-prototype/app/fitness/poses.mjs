@@ -95,7 +95,7 @@ export function pose(id, t) {
       : Math.min(t, 1 - t) * 2;
   const u = (1 - cos(PI * down)) / 2;
   let pitch = bench
-    ? -PI / 2
+    ? -PI / 2 + 0.042
     : hinge
       ? 1.18 * u
       : squat
@@ -122,7 +122,7 @@ export function pose(id, t) {
   const inward = knee[0] - 0.102;
   const projected = backSquat ? sqrt(0.44 ** 2 - inward ** 2) : squat ? 0.424 : 0.438;
   const hip = bench
-    ? [0.102, 0.523, 0]
+    ? [0.102, 0.515, 0]
     : plus(knee, [-inward, projected * cos(thigh), -projected * sin(thigh)]);
   // The lower rack rests farther behind the shoulder blades on the bind
   // mesh. Use one offset for the torso solve and both grip targets.
@@ -142,6 +142,7 @@ export function pose(id, t) {
     elbow,
     bar = false,
     turn = 0,
+    wrist = 0,
     tilt = 0,
     pole = [0.7, -0.1, -1];
   if (bench) {
@@ -154,7 +155,7 @@ export function pose(id, t) {
     const elbowX = offset * (0.315 / 0.665 + (0.35 / 0.665) * (2 - u) * u);
     const radius = sqrt(0.315 ** 2 - elbowX ** 2);
     const bottomRadius = sqrt(0.315 ** 2 - ((id === 396 ? 0.389 : width) - shoulder[0]) ** 2);
-    const lower = m === "close" ? 0.176 : 0.182;
+    const lower = m === "close" ? 0.166 : 0.172;
     const arc = 0.072 + u * (acos((lower - 0.35) / bottomRadius) - 0.072);
     elbow = plus(shoulder, [elbowX, radius * cos(arc), radius * sin(arc)]);
     // At the chest the forearm is vertical. Near extension the hand
@@ -168,7 +169,7 @@ export function pose(id, t) {
     bar = true;
     pole = [0.25, -1, -0.44];
   } else if ([428, 419].includes(id)) {
-    hand = local(id === 419 ? 0.269 : 0.302, id === 419 ? 0.629 : 0.59, 0.118);
+    hand = local(id === 419 ? 0.384 : 0.302, id === 419 ? 0.657 : 0.59, 0.118);
     pole = [0.15, -0.22, 1];
     bar = id === 428;
     turn = bar ? 0 : PI / 2;
@@ -182,12 +183,16 @@ export function pose(id, t) {
     bar = id === 443;
   } else if ([411, 412, 447].includes(id)) {
     const a = id === 447 ? 0.36 + 2.07 * u : 0.12 + 2.31 * u;
-    elbow = plus(shoulder, [0.036, -0.312, 0.024]);
+    elbow = plus(shoulder, id === 447
+      ? [0.036, -0.312, 0.024]
+      : [0.116, -sqrt(0.315 ** 2 - 0.116 ** 2 - 0.024 ** 2), 0.024]);
+    // The handle rotates with the forearm through the horizontal position.
+    if (id !== 447) wrist = -a;
     hand = plus(elbow, [0, -cos(a), sin(a)], 0.35);
     bar = id === 447;
     turn = id === 412 ? PI / 2 : id === 411 ? ((1 - u) * PI) / 2 : 0;
   } else if ([407, 408, 454].includes(id)) {
-    const a = 0.1 + 1.43 * u,
+    const a = id === 408 ? 0.336 + 1.194 * u : 0.1 + 1.43 * u,
       side = id === 407;
     const arm = (b) =>
       side
@@ -199,9 +204,10 @@ export function pose(id, t) {
   } else {
     bar = [434, 453].includes(id);
     const dz = bar ? 0.148 * (1 - u * (hinge ? 1 : 0)) : hinge ? 0.08 : 0;
+    const dx = id === 410 || id === 423 ? 0.119 : 0.062;
     hand = plus(shoulder, [
-      0.062,
-      -sqrt(0.659 ** 2 - 0.062 ** 2 - dz ** 2),
+      dx,
+      -sqrt(0.659 ** 2 - dx ** 2 - dz ** 2),
       dz,
     ]);
     turn = bar ? 0 : PI / 2;
@@ -235,6 +241,7 @@ export function pose(id, t) {
     hand,
     bar,
     turn,
+    ...(wrist ? { wrist } : {}),
     tilt,
     bench,
     heel,

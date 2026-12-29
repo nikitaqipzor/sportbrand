@@ -55,7 +55,10 @@ export function upper(id, t, pattern) {
     rod(mirror(a), mirror(b), r, c);
   }
   function seat(z = 0, h = 0.43) {
-    box([0, h - 0.035, z], [0.39, 0.07, 0.35]);
+    // Pad thickness measured to the seated surface of the skinned hips.
+    // Keep the attachment point on the post fixed.
+    const lift = is(13, 397, 440) ? 0.0085 : is(19, 20, 21) ? 0.024 : 0.0215;
+    box([0, h - 0.035 + lift / 2, z], [0.39, 0.07 + lift, 0.35]);
     box([0, h / 2, z], [0.085, h - 0.07, 0.085], 0, metal);
     box([0, 0.026, z], [0.55, 0.052, 0.43]);
   }
@@ -70,6 +73,7 @@ export function upper(id, t, pattern) {
     elbow,
     other,
     turn = 0,
+    wrist = 0,
     foot = 0,
     bar = false,
     db = false,
@@ -212,7 +216,7 @@ export function upper(id, t, pattern) {
         const pivot = [0.475, 1.61, 0.112],
           end = [0.475, hand[1], hand[2]];
         grip(pivot, end, 0.026);
-        grip(end, hand, 0.018);
+        grip(end, id === 2 ? hand : add(hand, [-0.055, 0, 0]), 0.018);
         pair(pivot, [0.475, 0.034, -0.21], 0.035);
         cross(pivot, 0.48, 0.031);
         if (id === 2)
@@ -233,11 +237,16 @@ export function upper(id, t, pattern) {
         incline = is(13, 397, 440),
         lying = skull || is(400, 401) || pattern === "bench";
       if (lying) {
-        const h = floor ? 0.131 : id === 393 ? 0.757 : 0.53;
-        torso(h, 0, incline ? -1.05 : -PI / 2);
-        knee = step(hip, [0.3, id === 393 ? -0.58 : 0.02, 1], thigh);
+        const flat = !incline && !floor && id !== 393;
+        const h = floor ? 0.131 : id === 393 ? 0.757 : flat ? 0.515 : 0.53;
+        torso(h, 0, incline ? -1.05 : -PI / 2 + (flat ? 0.042 : 0));
+        knee = step(
+          hip,
+          [0.3, id === 393 ? -0.58 : floor ? 0.02 : flat ? 0.012 : -0.024, 1],
+          thigh,
+        );
         ankle = step(knee, [0.06, floor ? -0.12 : -1, floor ? 1 : 0.15], shin);
-        bench = !incline && !floor && id !== 393;
+        bench = flat;
         if (incline) {
           seat(0.104);
           box(local(0, 0.47, -0.14), [0.33, 1, 0.07], pitch);
@@ -249,7 +258,10 @@ export function upper(id, t, pattern) {
         const behind = id === 448 ? 0.192 : 0.317;
         const bend = behind + 0.11 + 1.392 * (1 - u);
         swing([0.08, cos(behind), -sin(behind)], [0, cos(bend), -sin(bend)]);
-        if (id === 416) turn = PI / 2;
+        if (id === 416) {
+          turn = PI / 2;
+          wrist = -bend;
+        }
         db = id === 416;
         bar = !db;
       } else if (fly) {
@@ -303,11 +315,15 @@ export function upper(id, t, pattern) {
           else wire([0.22, 2.22, 1.035], is(111, 161) ? band : cable);
         }
       } else {
-        const w = is(346, 399, 397, 393) ? 0.331 : 0.379;
+        const w = is(393, 397) ? 0.36 : is(346, 399) ? 0.331 : 0.379;
         reach(
           add(shoulder, [
             w - 0.203,
-            blend(0.633, floor ? 0.292 : 0.151, u),
+            blend(
+              0.633,
+              floor ? 0.292 : id === 13 ? 0.114 : id === 440 ? 0.132 : 0.151,
+              u,
+            ),
             is(12, 13) ? 0.093 : blend(0.005, 0.153, u),
           ]),
           [0, -1, 0],
@@ -414,7 +430,7 @@ export function upper(id, t, pattern) {
           );
         } else if (erg) {
           // Only the seat travels. The rail and both feet stay in world space.
-          box([0, 0.264, z], [0.356, 0.072, 0.312]);
+          box([0, 0.2775, z], [0.356, 0.099, 0.312]);
           box([0, 0.223, z], [0.15, 0.042, 0.21], 0, metal);
           box([0, 0.167, 0.258], [0.092, 0.074, 1.09], 0, metal);
           for (const end of [-0.253, 0.739]) {
@@ -492,7 +508,12 @@ export function upper(id, t, pattern) {
         }
         rod(eye, anchor, 0.006, cable);
         ball(eye, 0.022, metal);
-        box([0, anchor[1] / 2, anchor[2] + 0.044], [0.109, anchor[1], 0.088], 0, metal);
+        box(
+          [0, anchor[1] / 2, anchor[2] + 0.044],
+          [0.109, anchor[1], 0.088],
+          0,
+          metal,
+        );
         box([0, 0.025, anchor[2]], [0.524, 0.05, 0.16]);
         ball(anchor, 0.053, pad);
       } else if (trx) suspension(1);
@@ -528,7 +549,7 @@ export function upper(id, t, pattern) {
       }
       if (support) box(local(0, 0.315, 0.16), [0.253, 0.562, 0.07], pitch);
       const a = 0.039 + 0.979 * (id === 25 ? stroke(0.372, 0.183) : u);
-      swing(sagittal(-a, 0.215), sagittal(0.09));
+      swing(sagittal(-a, is(403, 404) ? 0.405 : 0.215), sagittal(0.09));
       if (is(445, 446)) {
         // Start Pendlay repetitions on the floor and finish near the lower ribs.
         const floor = id === 446,
@@ -732,13 +753,13 @@ export function upper(id, t, pattern) {
       if (id === 647) {
         torso(0.506);
         knee = step(hip, [0.085, 0, 1], thigh);
-        ankle = step(knee, [0, -1, 0.108], shin);
+        ankle = step(knee, [0, -1, 0.29], shin);
         const k = step(hip, [0.067, -1, -0.21], thigh);
         other = {
           hip,
           knee: k,
           ankle: step(k, [0, 0.036, -1], shin),
-          foot: 1.012,
+          foot: 2.364,
         };
       }
       if (id === 394) {
@@ -795,7 +816,8 @@ export function upper(id, t, pattern) {
               0.739 * clean +
               (w > 0.45 ? 0.479 : 0.552) * lift,
             shoulder[2] +
-              (pvc ? -0.128 : 0.163) * Math.min(1, (1 - lift) * 2) -
+              (pvc ? -0.128 : id === 406 ? 0.237 : 0.163) *
+                Math.min(1, (1 - lift) * 2) -
               0.244 * (1 - clean) +
               0.213 * sin(PI * clean),
           ],
@@ -953,9 +975,14 @@ export function upper(id, t, pattern) {
         const end =
           id === 43 ? 2.606 : id === 45 ? 2.338 : id === 119 ? 2.215 : 2.413;
         swing(
-          sagittal(b, reachOut),
+          sagittal(b, id === 413 ? 0.422 : reachOut),
           sagittal(blend(start, end, u), id === 46 ? -0.147 + 0.174 * u : 0),
         );
+        if (id === 413) {
+          // The dumbbell stays neutral until it clears the seated thigh.
+          turn = (Math.min(1, (1 - u) * 2) * PI) / 2;
+          wrist = -blend(start, end, u);
+        }
       } else if (down) {
         const rope = id === 49,
           reverse = id === 51;
@@ -967,8 +994,12 @@ export function upper(id, t, pattern) {
           ),
         );
         if (rope) turn = PI / 2;
-      } else if (kick) swing(sagittal(-1.279), sagittal(0.222 - 1.411 * u));
-      else if (id === 485) swing(sagittal(1.62), sagittal(3.585 - 1.85 * u));
+      } else if (kick) {
+        swing(
+          sagittal(-1.279, id === 417 ? 0.309 : 0),
+          sagittal(0.222 - 1.411 * u, id === 417 ? 0.089 : 0),
+        );
+      } else if (id === 485) swing(sagittal(1.62), sagittal(3.585 - 1.85 * u));
       else {
         const b = id === 564 ? 1.925 : 2.311 - 2.123 * u;
         swing(
@@ -1064,25 +1095,27 @@ export function upper(id, t, pattern) {
             ? 0.64 - (id === 257 ? 0.034 : 0.052) * depth
             : 0.617 - 0.436 * depth);
       const angle = Math.asin(
-        (h - (kneel ? 0.065 : 0.189)) / (kneel ? 0.963 : 1.396),
+        (h - (kneel ? 0.078 : 0.189)) / (kneel ? 0.963 : 1.396),
       );
       ankle = [0.141, 0.189, 0];
       knee = kneel
-        ? [0.14, 0.065, 0.435]
+        ? [0.14, 0.078, 0.435]
         : step(ankle, [0, sin(angle), cos(angle)], shin);
-      if (kneel) ankle = step(knee, [0, 0.355, -1], shin);
+      if (kneel) ankle = step(knee, [0, 0.347, -1], shin);
       if (pike) knee = step(ankle, [0, 0.824, 0.566], shin);
+      // Bend at the hips slightly at the bottom of the kneeling push-up.
+      const legAngle = angle + (kneel ? 0.153 * depth : 0);
       const v = step(
         knee,
-        [-0.087, pike ? 0.824 : sin(angle), pike ? 0.566 : cos(angle)],
+        [-0.087, pike ? 0.824 : sin(legAngle), pike ? 0.566 : cos(legAngle)],
         thigh,
       );
       torso(
         v[1],
         v[2],
-        pike ? PI / 2 + Math.asin((v[1] - h) / 0.526) : PI / 2 - angle,
+        pike || kneel ? PI / 2 + Math.asin((v[1] - h) / 0.526) : PI / 2 - angle,
       );
-      foot = kneel ? 0.937 : PI / 2;
+      foot = kneel ? 0.937 : PI / 2 + 0.144;
       // During scapular push-ups only the girdle glides, with straight elbows.
       if (scap) {
         const target = [id === 257 ? 0.214 : 0.243, 0.047, 1.305];
@@ -1134,8 +1167,10 @@ export function upper(id, t, pattern) {
     hand,
     bar,
     turn,
+    ...(wrist ? { wrist } : {}),
     tilt: 0,
     bench,
+    incline: is(13, 397, 440),
     heel: 0,
     focus,
     db,

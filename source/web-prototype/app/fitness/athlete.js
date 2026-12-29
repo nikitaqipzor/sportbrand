@@ -1,3 +1,4 @@
+import { finishMaterial } from "./athleteMaterial.js";
 import { paintMuscles } from "./musclePaint.js";
 import { applyRelief } from "./relief.js";
 import * as T from "three";
@@ -34,51 +35,6 @@ function basis(direction, normal) {
     new T.Matrix4().makeBasis(x, y, vec().crossVectors(x, y)),
   );
 }
-// Rest-space coordinates are interpolated before the material boundaries are
-// drawn. A binary per-vertex shorts mask turns into large teeth at the waist.
-function finishMaterial(shader, intensity) {
-  shader.uniforms.muscleMode = intensity;
-  shader.vertexShader =
-    "attribute float paint; varying float region;\n" +
-    shader.vertexShader.replace(
-      "#include <begin_vertex>",
-      "#include <begin_vertex>\n region = paint;",
-    );
-  shader.fragmentShader =
-    "uniform float muscleMode; varying float region;\n" +
-    shader.fragmentShader
-      .replace(
-        "#include <color_fragment>",
-        `
-      float height = vColor.r - 1.0;
-      float feather = max(0.001, fwidth(height) * 0.65);
-      float hem = smoothstep(-0.178 - feather, -0.178 + feather, height);
-      float belt = smoothstep(0.103 - feather, 0.103 + feather, height);
-      float cloth = hem * (1.0 - belt);
-      float piping = smoothstep(0.077 - feather, 0.077 + feather, height)
-        + 0.6 * (1.0 - smoothstep(-0.165 - feather, -0.165 + feather, height));
-      vec3 fabric = mix(vec3(0.014,0.018,0.026), vec3(0.045,0.057,0.08), piping);
-      vec3 surface = mix(vec3(0.284,0.299,0.316), fabric, cloth);
-      float edge = max(0.21, 0.74 * fwidth(vColor.g));
-      float mainZone = step(0.5, muscleMode) * smoothstep(0.5-edge, 0.5+edge, vColor.g);
-      float softEdge = max(0.21, 0.74 * fwidth(region));
-      float supportZone = step(1.5, muscleMode) * smoothstep(0.5-softEdge, 0.5+softEdge, region);
-      vec3 warm = mix(vec3(0.94, 0.414, 0.005), vec3(0.94, 0.029, 0.012), mainZone);
-      float highlight = max(mainZone, supportZone);
-      diffuseColor.rgb *= mix(surface, warm, highlight) * vColor.b;
-      `,
-      )
-      .replace(
-        "#include <emissivemap_fragment>",
-        `#include <emissivemap_fragment>
-       totalEmissiveRadiance += 0.084 * warm * highlight * vColor.b;`,
-      )
-      .replace(
-        "#include <roughnessmap_fragment>",
-        `#include <roughnessmap_fragment>
-       roughnessFactor += 0.28 * cloth * (1.0-highlight);`,
-      );
-}
 // Enhance the relief of the bind surface without shifting any landmarks.
 // Only the normal component of the neighbour average measures local cavities.
 function finishNormals(geometry) {
@@ -107,7 +63,7 @@ function finishNormals(geometry) {
   }
   for (let i = 0; i < position.count; i++) {
     const cavity = Math.max(0, sum[i] / Math.max(count[i], 1));
-    color.setZ(i, 1 - Math.min(0.42, 1.65 * cavity));
+    color.setZ(i, 1 - Math.min(0.49, 2.1 * cavity));
   }
 }
 // Each hand is independent. A rod must stay at the palm during the cycle,
@@ -161,7 +117,7 @@ function surface(data, focus, closed, id) {
   const colors = new Float32Array(vertices.length);
   for (let j = 0; j < vertices.length; j += 3) {
     colors[j] = Math.abs(vertices[j]) > 0.3 ? 1.5 : 1 + vertices[j + 1];
-    if (gripDelta && holding(closed, Math.sign(vertices[j]), id))
+    if (gripDelta && id !== 106 && holding(closed, Math.sign(vertices[j]), id))
       for (let c = 0; c < 3; c++) vertices[j + c] += gripDelta[j + c];
   }
   const geometry = new T.BufferGeometry();
@@ -178,6 +134,21 @@ function surface(data, focus, closed, id) {
   geometry.setIndex(indices);
   geometry.computeVertexNormals();
   applyRelief(geometry);
+  // The scapulae press into the pad. Attenuate only the posterior
+  // surface within its width, leaving the anterior bar contact unchanged.
+  const flat = [12, 396, 398, 400, 401, 416, 439, 441, 448].includes(id);
+  if (flat || [13, 397, 440].includes(id)) {
+    const pos = geometry.attributes.position;
+    for (let i = 0; i < pos.count; i++) {
+      const h = pos.getY(i),
+        x = Math.abs(pos.getX(i));
+      if (h < 0.13 || h > 0.58 || x > 0.155) continue;
+      const pad = flat ? 0.0875 + 0.042 * h : 0.105;
+      const depth = Math.max(0, -pos.getZ(i) - pad);
+      const contact = 1 - T.MathUtils.smoothstep(x, 0.133, 0.155);
+      pos.setZ(i, pos.getZ(i) + depth * 0.76 * contact);
+    }
+  }
   finishNormals(geometry);
   paintMuscles(geometry, bones, id, focus);
   return geometry;
@@ -188,8 +159,8 @@ export function createAthlete(data, focus, closed = false, id) {
     surface(data, focus, closed, id),
     new T.MeshStandardMaterial({
       vertexColors: true,
-      roughness: 0.478,
-      metalness: 0.12,
+      roughness: 0.606,
+      metalness: 0.042,
       side: T.DoubleSide,
     }),
   );
@@ -270,7 +241,43 @@ export function createAthlete(data, focus, closed = false, id) {
       .compose(a, target, vec(1, d.length() / j.length, 1))
       .multiply(new T.Matrix4().makeRotationFromQuaternion(base.invert()));
   }
-  function animate(p, sides) {
+  // A handle parallel to the forearm has no well-defined projected axis.
+  // Transport the previous normal across that singularity and limit axial
+  // speed without moving the palm off its target. Scrubbing starts a new frame.
+  function handFrame(name, wrist, end, ref, restRef, dt, held) {
+    const j = joints[name],
+      axis = end.clone().sub(wrist).normalize();
+    const normal = ref.clone().addScaledVector(axis, -axis.dot(ref));
+    const strength = normal.length();
+    if (j.axis && dt <= 0.12) {
+      const carried = j.normal.applyQuaternion(
+        new T.Quaternion().setFromUnitVectors(j.axis, axis),
+      );
+      const angle = Math.atan2(
+        axis.dot(vec().crossVectors(carried, normal)),
+        carried.dot(normal),
+      );
+      const limit = dt * 9.5 * T.MathUtils.smoothstep(strength, 0.025, 0.35);
+      normal
+        .copy(carried)
+        .applyAxisAngle(axis, T.MathUtils.clamp(angle, -limit, limit));
+    } else if (strength < 0.001) {
+      normal
+        .copy(Math.abs(axis.y) > 0.95 ? front : vertical)
+        .projectOnPlane(axis);
+    }
+    j.normal = normal.normalize();
+    j.axis = axis;
+    const rot = basis(axis, normal).multiply(basis(j.dir, restRef).invert());
+    // Opening the hand onto a mat also changes its rest frame. Avoid a
+    // half-turn in a single sample while the weight transfers to the palm.
+    if (!held && j.rotation && dt <= 0.12)
+      rot.copy(j.rotation.rotateTowards(rot, dt * 7.55));
+    j.rotation = rot;
+    rigid(name, wrist, rot);
+    return normal;
+  }
+  function animate(p, sides, dt = Infinity) {
     const root = vec(...p.root),
       rotation = new T.Quaternion().setFromEuler(
         new T.Euler(p.pitch, p.yaw || 0, p.roll || 0),
@@ -289,7 +296,19 @@ export function createAthlete(data, focus, closed = false, id) {
           new T.Euler(p.neck || 0, p.headTurn || 0, p.headTilt || 0),
         ),
       );
-    rigid("head", local(joints.head.origin), headRotation);
+    if (p.headRest || p.bench) {
+      const at = p.bench ? vec(0, 0.52, -0.657) : vec(...p.headRest);
+      segment("neck", local(joints.neck.origin), at, vertical);
+      rigid(
+        "head",
+        at,
+        new T.Quaternion().setFromAxisAngle(vec(1, 0, 0), -Math.PI / 2),
+      );
+    } else if (p.incline) {
+      const at = local(joints.head.origin.clone().add(vec(0, -0.001, -0.025)));
+      segment("neck", local(joints.neck.origin), at, f);
+      rigid("head", at, headRotation);
+    } else rigid("head", local(joints.head.origin), headRotation);
     for (const side of sides) {
       const s = side.s,
         suffix = s > 0 ? "L" : "R";
@@ -314,12 +333,32 @@ export function createAthlete(data, focus, closed = false, id) {
       const bicep = vec().crossVectors(bend, upper.dir),
         palm = vec().crossVectors(bend, fore.dir);
       const wrist = hand.clone().lerp(elbow, 0.215);
-      const held = holding(closed, s, id);
-      const planted = !held && !p.bar && !p.db && elbow.y > hand.y + 0.1;
-      const support = planted
-        ? 1 - T.MathUtils.smoothstep(hand.y, 0.054, 0.165)
-        : 0;
-      if (support) wrist.lerp(hand.clone().add(vec(0, 0.025, -0.039)), support);
+      const held = id !== 106 && holding(closed, s, id);
+      const onForearm =
+        (p.headRest ||
+          (id >= 213 && id <= 218) ||
+          [198, 203, 204, 474, 495, 496, 497].includes(id)) &&
+        hand.y < 0.11 &&
+        elbow.y < 0.12;
+      // The palm stays facing the mat as the arm reaches forward. For
+      // a get-up, prepare the wrist before weight returns to that hand.
+      const support =
+        held || p.bar || p.db || p.water
+          ? 0
+          : onForearm || id === 202 || id === 472
+            ? 1
+            : id === 349
+              ? 1 - T.MathUtils.smoothstep(hand.y, 0.322, 0.646)
+              : (1 - T.MathUtils.smoothstep(hand.y, 0.089, 0.218)) *
+                T.MathUtils.smoothstep(elbow.y - hand.y, 0.018, 0.12);
+      if (onForearm && support) wrist.y = 0.0449;
+      else if (support) {
+        const lift = Math.max(0, hand.y - 0.052);
+        wrist.lerp(vec(hand.x, 0.0449 + lift, hand.z - 0.039), support);
+      }
+      // The medicine ball is cupped with opposing open palms. Keep
+      // the knuckles outside the sphere while the elbows follow the rebound.
+      if (id === 357) wrist.copy(hand).sub(vec(0, 0.042, 0.05));
       segment("upper" + suffix, shoulder, elbow, normal("upper"), bicep);
       segment("fore" + suffix, elbow, wrist, normal("fore"), palm);
       const handRot = new T.Quaternion().setFromEuler(
@@ -337,28 +376,49 @@ export function createAthlete(data, focus, closed = false, id) {
                 .multiplyScalar(grip.sign)
                 .normalize()
             : vec(s, 0, 0).applyQuaternion(handRot);
-        segment(
+        const handle = handFrame(
           "hand" + suffix,
           wrist,
           hand,
           along,
           vec(0.38 * s, -0.45, -0.81),
+          dt,
+          true,
+        );
+        if (p.db && side.grip) {
+          // Free weights follow the hand; their axis cannot pass down the wrist.
+          side.grip.quaternion.setFromUnitVectors(
+            vec(1, 0, 0),
+            vec(handle.x * s, handle.y, handle.z),
+          );
+        }
+      } else if (id === 357) {
+        handFrame(
+          "hand" + suffix,
+          wrist,
+          hand,
+          vec(-s, 0, 0),
+          vec(-s * 0.605, -0.785, -0.135),
+          dt,
+          false,
         );
       } else {
         const end = hand
           .clone()
-          .lerp(wrist.clone().add(vec(0, -0.011, 0.069)), support);
-        if (q.wrist && !support)
+          .lerp(wrist.clone().add(vec(0, 0.0043, 0.071)), support);
+        if (q.wrist && support < 1)
           end
             .sub(wrist)
-            .applyAxisAngle(vec(1, 0, 0), q.wrist)
+            .applyAxisAngle(vec(1, 0, 0), q.wrist * (1 - support))
             .add(wrist);
-        segment(
+        handFrame(
           "hand" + suffix,
           wrist,
           end,
           handGuide.lerp(vec(0, -1, 0), support),
-          palm.normalize().lerp(vec(-s * 0.86, -0.48, -0.13), support),
+          palm.normalize().lerp(vec(-s * 0.605, -0.785, -0.135), support),
+          dt,
+          false,
         );
       }
       segment("thigh" + suffix, hip, knee, normal("thigh"));
@@ -381,12 +441,23 @@ export function createAthlete(data, focus, closed = false, id) {
           (q.arch || 0) *
           0.012 *
           Math.sin(Math.PI * T.MathUtils.clamp((z - 0.044) / 0.11, 0, 1));
-        pos.setXYZ(
-          i,
-          x,
-          y + arch - (z - 0.135) * Math.sin(a) * weight,
-          z + (z - 0.135) * (Math.cos(a) - 1) * weight,
-        );
+        const flex = (z - 0.135) * weight;
+        let level = y + arch - flex * Math.sin(a);
+        let depth = z + flex * (Math.cos(a) - 1);
+        if (id === 683) {
+          // The toe pads draw the towel in. Stop at its upper face and
+          // lift the proximal phalanges instead of curling into the floor.
+          const edge = T.MathUtils.smoothstep(z, 0.079, 0.153);
+          const surface =
+            joints[x > 0 ? "footL" : "footR"].origin.y -
+            q.ankle[1] +
+            0.013 +
+            0.0065 * ((q.toe || 0) / 0.51);
+          const shift = Math.max(0, surface - level) * edge;
+          level += shift;
+          depth -= shift * 0.42;
+        }
+        pos.setXYZ(i, x, level, depth);
       }
       pos.needsUpdate = true;
     }

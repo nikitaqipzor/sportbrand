@@ -1,3 +1,4 @@
+import { cycleDuration } from "./sceneIndex.mjs";
 import Capture from "./Capture.jsx";
 import { applyCapture } from "./captureLocal.mjs";
 import {
@@ -42,32 +43,7 @@ export default function Studio({ id, name, children }) {
   const available = !!source || recordedIDs.includes(id),
     real = available && useRecording && !clip;
   const cycle =
-    clip?.duration ||
-    (real ? recordedDuration(id) : 0) ||
-    (id === 349
-      ? 14500
-      : id === 744
-        ? 13000
-        : id === 703
-          ? 16000
-          : id === 704
-            ? 10000
-            : id === 231
-              ? 2550
-              : id === 230
-                ? 5100
-                : [
-                      "bike",
-                      "route",
-                      "rope",
-                      "dribble",
-                      "walk",
-                      "waves",
-                    ].includes(pattern)
-                  ? 2100
-                  : pattern === "breath"
-                    ? 7500
-                    : 4200);
+    clip?.duration || (real ? recordedDuration(id) : 0) || cycleDuration(id);
   const note = ["course", "pool", "route"].includes(pattern)
     ? "Показан фрагмент задания. Полная схема ниже."
     : id === 349
@@ -78,57 +54,74 @@ export default function Studio({ id, name, children }) {
   const benchPress = [396, 398, 439, 441, 442].includes(id);
   const defaults = {
     az:
-      pattern === "pullup"
-        ? Math.PI - 0.16
+      id <= 7 || id === 788
+        ? 0.18
+        : id >= 323 && id <= 325
+          ? 1.38
+          : pattern === "bike" || pattern === "route"
+            ? -1.32
+            : [711, 742].includes(id)
+              ? -1.16
+              : pattern === "pullup"
+                ? Math.PI - 0.16
+                : footDetail
+                  ? 0.51
+                  : pattern === "sideplank"
+                    ? 0.32
+                    : id === 349
+                      ? -0.64
+                      : bench
+                        ? benchPress
+                          ? 0.38
+                          : 0.88
+                        : horizontal
+                          ? 1.24
+                          : ["back", "glute", "hamstring", "calf"].includes(
+                                primary,
+                              )
+                            ? 2.34
+                            : 0.68,
+    el:
+      id <= 7
+        ? 0.29
         : footDetail
-          ? 0.51
-          : pattern === "sideplank"
-            ? 0.32
-            : id === 349
-              ? -0.64
-              : bench
-                ? benchPress
-                  ? 0.38
-                  : 0.88
-                : horizontal
-                  ? 1.24
-                  : ["back", "glute", "hamstring", "calf"].includes(primary)
-                    ? 2.34
-                    : 0.68,
-    el: footDetail
-      ? 0.48
-      : benchPress
-        ? 0.8
-        : bench
-          ? 0.51
-          : horizontal
-            ? 0.34
-            : 0.14,
+          ? 0.48
+          : benchPress
+            ? 0.8
+            : bench
+              ? 0.51
+              : horizontal
+                ? 0.34
+                : 0.14,
     zoom: 1,
     detail: footDetail,
   };
+  const [play, toggle] = useState(
+    () =>
+      typeof window === "undefined" ||
+      !window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+  );
   const cfg = useRef({
     ...defaults,
     t: 0,
-    run: true,
+    run: play,
     speed: 1,
-    show: true,
+    show: false,
     mode: 2,
   });
   const panel = useRef(),
     main = useRef(),
     overlay = useRef(),
     slider = useRef(),
-    drag = useRef();
+    drag = useRef({ points: new Map() });
   const [attempt, retry] = useState(0);
   const [filmOpen, openFilm] = useState(false);
   const [status, set] = useState("loading"),
     [wide, setWide] = useState(false),
-    [play, toggle] = useState(true),
-    [show, angles] = useState(true),
+    [show, angles] = useState(false),
     [speed, rate] = useState(1);
-  const c = cfg.current;
   function run(v) {
+    const c = cfg.current;
     c.run = v;
     c.wake?.();
     toggle(v);
@@ -161,11 +154,8 @@ export default function Studio({ id, name, children }) {
     };
   }, [wide]);
   useEffect(() => {
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches)
-      run(false);
-  }, []);
-  useEffect(() => {
     if (!main.current) return;
+    const c = cfg.current;
     let stopped = false,
       scene,
       raf,
@@ -174,7 +164,6 @@ export default function Studio({ id, name, children }) {
       dirty = true;
     const canvas = main.current;
     c.changed = true;
-    set("loading");
     function wake() {
       if (!stopped && visible && scene && raf == null)
         raf = requestAnimationFrame(loop);
@@ -230,6 +219,8 @@ export default function Studio({ id, name, children }) {
     resize.observe(canvas);
     import("./renderScene.js")
       .then(async (mod) => {
+        if (stopped) return;
+        set("loading");
         const [data, recording] = await Promise.all([
           mod.loadAthlete().catch(() => null),
           real ? loadRecording(id) : Promise.resolve(null),
@@ -259,10 +250,27 @@ export default function Studio({ id, name, children }) {
       cancelAnimationFrame(raf);
       scene?.dispose();
     };
-  }, [id, clip, real, raw, source, attempt]);
+  }, [id, clip, real, raw, source, attempt, cycle]);
   function change(v) {
+    const c = cfg.current;
     Object.assign(c, v, { changed: true });
     c.wake?.();
+  }
+  // Re-anchor whenever a finger joins or leaves so a pinch cannot
+  // rotate the camera or make the next one-finger drag jump.
+  function anchorGesture() {
+    const c = cfg.current;
+    const g = drag.current;
+    const [a, b] = g.points.values();
+    if (!a) return;
+    g.origin = a;
+    g.az = c.az;
+    g.el = c.el;
+    g.zoom = c.zoom;
+    g.distance = b ? Math.max(1, Math.hypot(a.x - b.x, a.y - b.y)) : 0;
+  }
+  function releasePointer(e) {
+    if (drag.current.points.delete(e.pointerId)) anchorGesture();
   }
   if (status === "error")
     return (
@@ -354,25 +362,36 @@ export default function Studio({ id, name, children }) {
         <div
           className="modelstage"
           onPointerDown={(e) => {
-            if (!e.isPrimary || e.button !== 0) return;
+            const g = drag.current;
+            if (e.button !== 0 || g.points.size >= 2) return;
             e.currentTarget.setPointerCapture(e.pointerId);
-            drag.current = [e.clientX, e.clientY, c.az, c.el];
+            g.points.set(e.pointerId, { x: e.clientX, y: e.clientY });
+            anchorGesture();
           }}
-          onLostPointerCapture={(e) => {
-            if (e.isPrimary) drag.current = null;
-          }}
+          onPointerUp={releasePointer}
+          onPointerCancel={releasePointer}
+          onLostPointerCapture={releasePointer}
           onPointerMove={(e) => {
+            const g = drag.current;
             if (
-              !drag.current ||
-              !e.isPrimary ||
+              !g.points.has(e.pointerId) ||
               !e.currentTarget.hasPointerCapture(e.pointerId)
             )
               return;
-            const [x, y, a, b] = drag.current;
-            change({
-              az: a - (e.clientX - x) * 0.012,
-              el: Math.max(0.01, Math.min(1.52, b + (e.clientY - y) * 0.009)),
-            });
+            g.points.set(e.pointerId, { x: e.clientX, y: e.clientY });
+            if (g.points.size === 2) {
+              const [a, b] = g.points.values();
+              const ratio = Math.hypot(a.x - b.x, a.y - b.y) / g.distance;
+              change({ zoom: Math.max(0.65, Math.min(2.2, g.zoom * ratio)) });
+            } else {
+              change({
+                az: g.az - (e.clientX - g.origin.x) * 0.012,
+                el: Math.max(
+                  0.01,
+                  Math.min(1.52, g.el + (e.clientY - g.origin.y) * 0.009),
+                ),
+              });
+            }
           }}
         >
           <canvas
@@ -427,7 +446,9 @@ export default function Studio({ id, name, children }) {
           style={{ flexWrap: "wrap", justifyContent: "center" }}
         >
           {footDetail && (
-            <button onClick={() => change({ detail: !c.detail, zoom: 1 })}>
+            <button
+              onClick={() => change({ detail: !cfg.current.detail, zoom: 1 })}
+            >
               Стопы / Рост
             </button>
           )}
@@ -441,13 +462,17 @@ export default function Studio({ id, name, children }) {
           <button onClick={() => change({ az: 0.01, el: 1.48 })}>Сверху</button>
           <button
             aria-label="Приблизить"
-            onClick={() => change({ zoom: Math.min(2.2, c.zoom + 0.2) })}
+            onClick={() =>
+              change({ zoom: Math.min(2.2, cfg.current.zoom + 0.2) })
+            }
           >
             <ZoomIn size={16} />
           </button>
           <button
             aria-label="Отдалить"
-            onClick={() => change({ zoom: Math.max(0.65, c.zoom - 0.2) })}
+            onClick={() =>
+              change({ zoom: Math.max(0.65, cfg.current.zoom - 0.2) })
+            }
           >
             <ZoomOut size={16} />
           </button>

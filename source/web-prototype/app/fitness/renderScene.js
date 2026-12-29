@@ -1,3 +1,5 @@
+import { fitTrainers } from "./trainers.js";
+import { studioGear, finishPlates } from "./studioGear.js";
 import { waveRopes } from "./waveRopes.js";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { studioLights } from "./studioLights.js";
@@ -79,6 +81,88 @@ export function kneeGuide(axis, guide, forward, flexCos) {
   if (direction.lengthSq() < 1e-5) return toe;
   return direction.normalize();
 }
+// Both WebGL and the mesh audit use this exact solve, including twist history.
+export function orientSide(side, p, rotation, dt) {
+  const { s, thigh, shin, upper, fore, foot } = side;
+  const q = s < 0 && p.other ? p.other : p;
+  const { hip, knee, ankle, shoulder, elbow, hand } = q;
+  const forward = V(0, 0, 1).applyQuaternion(rotation);
+  forward.x *= s;
+  const front = forward.toArray();
+  const armDir = V(...hand)
+    .sub(V(...elbow))
+    .normalize();
+  const armAxis = V(...elbow)
+    .sub(V(...shoulder))
+    .normalize();
+  const biceps = armDir.addScaledVector(armAxis, -armDir.dot(armAxis));
+  const legDir = V(...knee)
+    .sub(V(...ankle))
+    .normalize();
+  const thighAxis = V(...knee)
+    .sub(V(...hip))
+    .normalize();
+  const quad = legDir.addScaledVector(thighAxis, -legDir.dot(thighAxis));
+  const tibia = V(...ankle)
+    .sub(V(...knee))
+    .normalize();
+  const shinFront = thighAxis
+    .clone()
+    .addScaledVector(tibia, -thighAxis.dot(tibia));
+  foot.rotation.set(
+    q.foot ?? (p.heel || 0) * 5.66,
+    q.footYaw || 0,
+    q.footRoll || 0,
+  );
+  const toeAxis = V(0, 0, 1).applyQuaternion(foot.quaternion);
+  const flexCos = thighAxis.dot(tibia);
+  orient(
+    thigh,
+    hip,
+    knee,
+    kneeGuide(thighAxis, quad, toeAxis, flexCos),
+    front,
+    dt,
+  );
+  orient(
+    shin,
+    knee,
+    ankle,
+    kneeGuide(tibia, shinFront, toeAxis, flexCos),
+    front,
+    dt,
+  );
+  orient(upper, shoulder, elbow, biceps, front, dt);
+  const foreDir = V(...hand)
+    .sub(V(...elbow))
+    .normalize();
+  const foreFront = armAxis
+    .clone()
+    .negate()
+    .addScaledVector(foreDir, armAxis.dot(foreDir));
+  orient(fore, elbow, hand, foreFront, front, dt);
+  thigh.scale.y = V(...hip).distanceTo(V(...knee)) / 0.44;
+  shin.scale.y = V(...knee).distanceTo(V(...ankle)) / 0.435;
+  const flex = 1 - armAxis.dot(foreDir);
+  upper.scale.set(
+    1 + 0.03 * flex,
+    V(...shoulder).distanceTo(V(...elbow)) / 0.315,
+    1 + 0.052 * flex,
+  );
+  fore.scale.y = V(...hand).distanceTo(V(...elbow)) / 0.35;
+  return toeAxis;
+}
+
+export function studioRig(data, id, start, samplePose) {
+  const closed =
+    start.bar ||
+    start.db ||
+    (id >= 618 && id <= 627) ||
+    [349, 503, 504, 505].includes(id) ||
+    handleGrips([start, samplePose(0.25), samplePose(0.5), samplePose(0.75)]);
+  return createAthlete(data, start.focus, closed, id);
+}
+
 export function mount(
   canvas,
   overlay,
@@ -194,7 +278,7 @@ export function mount(
     geo.computeVertexNormals();
     return mesh(p, geo, patches.length ? tinted : m, 0, 0, 0);
   }
-  const studio = studioLights(scene, renderer, !!data);
+  const studio = studioLights(scene, renderer, !!data, start.water);
   // Soft projected contact shadows are small and independent of GPU shadow support.
   const pixels = new Uint8Array(64 * 64 * 4);
   for (let j = 0; j < 64; j++)
@@ -214,6 +298,7 @@ export function mount(
     });
     const obj = mesh(scene, new T.PlaneGeometry(w, d), mat, 0, 0.004, 0);
     obj.rotation.x = -Math.PI / 2;
+    if (start.water) obj.visible = false;
     blobs.push(mat);
     return obj;
   }
@@ -297,7 +382,9 @@ export function mount(
   );
   const cuff = material(0x46516a);
   const seam = material(0x74849a);
-  const bare = [580, 681, 682, 683].includes(id) || (id >= 708 && id <= 783);
+  const bare =
+    [213, 215, 216, 475, 580, 681, 682, 683].includes(id) ||
+    (id >= 708 && id <= 783);
 
   shape(
     head,
@@ -560,24 +647,18 @@ export function mount(
     }
     sides.push({ s, thigh, shin, upper, fore, foot, grip, sole, toes, arch });
   }
-  const athlete = data
-    ? createAthlete(
-        data,
-        start.focus,
-        start.bar ||
-          start.db ||
-          (id >= 618 && id <= 627) ||
-          [349, 503, 504, 505].includes(id)
-          ? true
-          : handleGrips([
-              start,
-              samplePose(0.25),
-              samplePose(0.5),
-              samplePose(0.75),
-            ]),
-        id,
-      )
-    : null;
+  const athlete = data ? studioRig(data, id, start, samplePose) : null;
+  // Floor drills that load the toes or instep retain the bare foot rig.
+  const shoes =
+    !bare &&
+    !start.water &&
+    (id >= 859 ||
+      ((start.bench || start.bar || start.db || start.root[1] > 0.38) &&
+        Math.abs(start.pitch) < 1.57 &&
+        Math.abs(start.foot || 0) < 1.11 &&
+        Math.abs(start.other?.foot || 0) < 1.11 &&
+        !start.headRest));
+  const trainers = athlete && shoes ? fitTrainers(athlete.mesh, id) : null;
   if (athlete) {
     body.visible = false;
     for (const side of sides)
@@ -605,6 +686,7 @@ export function mount(
       roll(bar, accent, s * 0.782, 0.041, 0.022);
       roll(bar, rubber, s * 1.056, 0.023, 0.005);
     }
+    finishPlates(bar, id, { iron, silver, rubber });
   }
   if (bench) {
     box(scene, dark, 0, 0.385, -0.38, 0.302, 0.085, 1.27);
@@ -660,26 +742,44 @@ export function mount(
   );
   for (const part of [...bar.children, ...props])
     part.castShadow = part.receiveShadow = true;
+  const gear = studioGear(scene, id, start.props, props, {
+    iron,
+    silver,
+    rubber,
+    accent,
+  });
   const points = [];
   function sample(a, r = 0.09) {
     points.push([V(...a), r]);
   }
   for (let i = 0; i <= 20; i++) {
     const p = samplePose(i / 20);
-    sample(
-      V(0, 0.775, 0)
-        .applyEuler(new T.Euler(p.pitch, p.yaw || 0, p.roll || 0))
-        .add(V(...p.root))
-        .toArray(),
-      0.128,
-    );
+    trainers?.sample(p);
+    if (p.headRest)
+      sample([p.headRest[0], p.headRest[1], p.headRest[2] - 0.11], 0.128);
+    else
+      sample(
+        V(0, 0.775, 0)
+          .applyEuler(new T.Euler(p.pitch, p.yaw || 0, p.roll || 0))
+          .add(V(...p.root))
+          .toArray(),
+        0.128,
+      );
     for (const sign of [-1, 1]) {
       const side = sign < 0 && p.other ? p.other : p;
       for (const key of ["hip", "knee", "ankle", "shoulder", "elbow", "hand"]) {
         const [x, y, z] = side[key];
         sample(
           [x * sign, y, z],
-          key === "ankle" ? 0.184 : key === "hand" && p.db ? 0.188 : 0.102,
+          key === "ankle"
+            ? 0.184
+            : key !== "hand"
+              ? 0.102
+              : p.db
+                ? 0.188
+                : [136, 137, 293, 546, 563].includes(id)
+                  ? 0.156
+                  : 0.102,
         );
       }
       if (p.bar) sample([sign * 1.025, p.hand[1], p.hand[2]], 0.103);
@@ -755,84 +855,11 @@ export function mount(
     baseShadow.material.opacity = Math.max(0, 0.32 - p.root[1] * 0.14);
     body.scale.z = 1 + (p.breath || 0);
     head.rotation.set(p.neck || 0, p.headTurn || 0, p.headTilt || 0);
-    for (const {
-      s,
-      thigh,
-      shin,
-      upper,
-      fore,
-      foot,
-      grip,
-      sole,
-      toes,
-      arch,
-    } of sides) {
+    for (const side of sides) {
+      const { s, foot, grip, sole, toes, arch } = side;
       const q = s < 0 && p.other ? p.other : p;
-      const { hip, knee, ankle, shoulder, elbow, hand } = q;
-      const forward = V(0, 0, 1).applyQuaternion(body.quaternion);
-      forward.x *= s;
-      const front = forward.toArray();
-      const armDir = V(...hand)
-        .sub(V(...elbow))
-        .normalize();
-      const armAxis = V(...elbow)
-        .sub(V(...shoulder))
-        .normalize();
-      const biceps = armDir.addScaledVector(armAxis, -armDir.dot(armAxis));
-      const legDir = V(...knee)
-        .sub(V(...ankle))
-        .normalize();
-      const thighAxis = V(...knee)
-        .sub(V(...hip))
-        .normalize();
-      const quad = legDir.addScaledVector(thighAxis, -legDir.dot(thighAxis));
-      const tibia = V(...ankle)
-        .sub(V(...knee))
-        .normalize();
-      const shinFront = thighAxis
-        .clone()
-        .addScaledVector(tibia, -thighAxis.dot(tibia));
-      foot.rotation.set(
-        q.foot ?? (p.heel || 0) * 5.66,
-        q.footYaw || 0,
-        q.footRoll || 0,
-      );
-      const toeAxis = V(0, 0, 1).applyQuaternion(foot.quaternion);
-      const flexCos = thighAxis.dot(tibia);
-      orient(
-        thigh,
-        hip,
-        knee,
-        kneeGuide(thighAxis, quad, toeAxis, flexCos),
-        front,
-        dt,
-      );
-      orient(
-        shin,
-        knee,
-        ankle,
-        kneeGuide(tibia, shinFront, toeAxis, flexCos),
-        front,
-        dt,
-      );
-      orient(upper, shoulder, elbow, biceps, front, dt);
-      const foreDir = V(...hand)
-        .sub(V(...elbow))
-        .normalize();
-      const foreFront = armAxis
-        .clone()
-        .negate()
-        .addScaledVector(foreDir, armAxis.dot(foreDir));
-      orient(fore, elbow, hand, foreFront, front, dt);
-      thigh.scale.y = V(...hip).distanceTo(V(...knee)) / 0.44;
-      shin.scale.y = V(...knee).distanceTo(V(...ankle)) / 0.435;
-      const flex = 1 - armAxis.dot(foreDir);
-      upper.scale.set(
-        1 + 0.03 * flex,
-        V(...shoulder).distanceTo(V(...elbow)) / 0.315,
-        1 + 0.052 * flex,
-      );
-      fore.scale.y = V(...hand).distanceTo(V(...elbow)) / 0.35;
+      const { ankle, hand } = q;
+      const toeAxis = orientSide(side, p, body.quaternion, dt);
       grip.position.fromArray(hand);
       if (id === 349 && s < 0)
         grip.position.y -= 0.017 * (1 - Math.min(1, (hand[1] - 0.048) * 5));
@@ -856,9 +883,11 @@ export function mount(
       );
     }
     ropes?.update(p.props);
+    gear?.update(p.props);
     for (let i = 0; i < props.length; i++) {
       const o = props[i],
         info = p.props[i];
+      if (!o.visible) continue;
       if (info.type === "rod") {
         const a = V(...info.a),
           b = V(...info.b),
@@ -896,11 +925,14 @@ export function mount(
       overlay.height = canvas.height;
     }
     fit(az, el);
+    const header = show && !detail ? 36 : 0;
+    const usableHeight = Math.max(h * 0.65, h - header);
     const span = detail
       ? Math.max(0.61, (0.87 * h) / w) / zoom
-      : (Math.max(rangeY, (rangeX * h) / w) * 1.075) / zoom;
-    camera.top = span / 2;
-    camera.bottom = -camera.top;
+      : (Math.max((rangeY * h) / usableHeight, (rangeX * h) / w) * 1.075) /
+        zoom;
+    camera.top = (span / 2) * (1 + header / h);
+    camera.bottom = camera.top - span;
     camera.right = (span * w) / h / 2;
     camera.left = -camera.right;
     const center = detail ? V(0, 0.156, 0.07) : target;
@@ -918,7 +950,7 @@ export function mount(
     camera.updateProjectionMatrix();
     if (athlete) {
       athlete.intensity.value = muscleMode;
-      athlete.animate(p, sides);
+      athlete.animate(p, sides, dt);
     }
     studio.rotate(az);
     renderer.render(scene, camera);
@@ -937,51 +969,37 @@ export function mount(
     ctx.beginPath();
     nodes.forEach((q) => ctx.lineTo(...q));
     ctx.stroke();
-    for (const q of nodes) {
+    for (const [index, q] of nodes.entries()) {
       ctx.beginPath();
       ctx.arc(...q, 3.1, 0, Math.PI * 2);
-      ctx.fillStyle = "#ff652c";
+      ctx.fillStyle = index === 4 ? "#4ce1d2" : "#ff652c";
       ctx.fill();
       ctx.stroke();
     }
-    let lastTag;
-    function tag(index, label, value, dir) {
-      let [x, y] = nodes[index],
-        tx = Math.max(4, Math.min(w - 96, x + dir * 83 - 46)),
-        ty = Math.min(h - 16, Math.max(16, y + (index === 1 ? -19 : 23)));
-      if (
-        lastTag &&
-        Math.abs(lastTag.tx - tx) < 96 &&
-        Math.abs(lastTag.ty - ty) < 28
-      )
-        ty = lastTag.ty + 30 < h - 12 ? lastTag.ty + 30 : lastTag.ty - 30;
-      lastTag = { tx, ty };
-      ctx.strokeStyle = "#ff834d";
+    // A fixed readout above the fitted scene avoids crossing the hands,
+    // head or weights and prevents labels swapping sides during rotation.
+    function tag(centerX, label, value, color) {
+      const width = Math.min(106, w / 2 - 6);
+      ctx.fillStyle = "#111720";
       ctx.beginPath();
-      ctx.moveTo(x, y);
-      ctx.lineTo(tx + 46, ty);
-      ctx.stroke();
-      ctx.fillStyle = "#0c1019";
-      ctx.beginPath();
-      ctx.roundRect(tx, ty - 12, 92, 24, 7);
+      ctx.roundRect(centerX - width / 2, 5, width, 26, 8);
       ctx.fill();
+      ctx.lineWidth = 1;
+      ctx.strokeStyle = color;
       ctx.stroke();
-      ctx.font = "bold 12px system-ui";
+      ctx.font = "600 12px system-ui";
       ctx.textAlign = "center";
       ctx.fillStyle = "#fff";
-      ctx.fillText(label + " " + value + "°", tx + 46, ty + 4);
+      ctx.fillText(label + " " + value + "°", centerX, 22, width - 8);
     }
-    tag(
-      1,
-      "Локоть",
-      angle(shoulder, elbow, hand),
-      nodes[1][0] > w / 2 ? 1 : -1,
-    );
-    tag(4, "Колено", angle(hip, knee, ankle), nodes[4][0] > w / 2 ? 1 : -1);
+    const spacing = Math.min(58, w / 4);
+    tag(w / 2 - spacing, "Локоть", angle(shoulder, elbow, hand), "#ff834d");
+    tag(w / 2 + spacing, "Колено", angle(hip, knee, ankle), "#4ce1d2");
   }
   return {
     draw,
     dispose() {
+      trainers?.dispose();
       athlete?.dispose();
       scene.traverse((o) => o.geometry?.dispose());
       studio.dispose();
