@@ -106,9 +106,9 @@ test(
       await page.waitForFunction(() => navigator.serviceWorker.controller?.state==="activated");
       await page.context().setOffline(true);
       const actual = await page.evaluate(async (n) => {
-        const module = await import("/assets/" + n + ".js");
+        const asset = await import("/assets/" + n + ".js");
         return [
-          module.default,
+          asset.default,
           await (await fetch("/")).text(),
           await Promise.all((await caches.keys()).map(async key=>[key,...(await (await caches.open(key)).keys()).map(r=>r.url)])),
         ];

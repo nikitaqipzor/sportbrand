@@ -57,6 +57,13 @@ test("local video pose import, replay after navigation and deletion", async ({
   await expect(captured).toHaveCount(0);
   await page.getByRole("button", { name: "Показать мою запись" }).click();
   await expect(captured).toBeVisible();
+  // Navigating without a reload must never show a personal clip on another card.
+  await page.evaluate(() => { location.hash = "3d-19"; });
+  await expect(page.getByRole("img", { name: /3D · Тяга горизонтального блока узким хватом/ })).toBeVisible();
+  await expect(captured).toHaveCount(0);
+  await expect(page.getByText("Захват движения из видео", { exact: true })).toBeVisible();
+  await page.evaluate(() => { location.hash = "3d-426"; });
+  await expect(captured).toBeVisible();
   expect(requests).toEqual([]);
   await page.goto("/?capture=saved#3d-426");
   await expect(captured).toBeVisible();

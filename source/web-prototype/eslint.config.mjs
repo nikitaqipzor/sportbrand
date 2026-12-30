@@ -12,6 +12,11 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Local scratch space excluded from Git, plus the two unmodified
+    // MediaPipe loaders listed in public/capture/NOTICE.txt.
+    ".motion-work/**",
+    "public/capture/vision_wasm_internal.js",
+    "public/capture/vision_wasm_nosimd_internal.js",
   ]),
   {
     files: ["components/ui/**/*.{ts,tsx}", "hooks/use-mobile.ts"],

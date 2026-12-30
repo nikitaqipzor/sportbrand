@@ -110,11 +110,7 @@ export default function Capture({ id, onChange }) {
   }, [onChange]);
   useEffect(() => {
     let live = true;
-    setClip(null);
-    setActive(false);
-    setBusy(false);
-    setMessage("");
-    notify.current(null);
+    // Studio and this form are keyed by exercise, so each starts empty.
     localRecording(id)
       .then((saved) => {
         if (!live || !saved || saved.version !== 1 || !saved.frames?.length)

@@ -715,7 +715,7 @@ export default function Studio({ id, name, children }) {
           </a>
         </small>
       )}
-      <Capture id={id} onChange={setClip} />
+      <Capture key={id} id={id} onChange={setClip} />
       <details
         className="disclose"
         onToggle={(e) => {
