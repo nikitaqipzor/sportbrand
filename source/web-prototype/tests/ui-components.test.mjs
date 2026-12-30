@@ -16,7 +16,9 @@ const vite = await createServer({
   plugins: [await motionAssets()],
   root,
   resolve: { alias: { "@": root } },
-  server: { middlewareMode: true },
+  // These one-shot SSR tests load the current sources once. Watching build
+  // assets and browser traces on disk made parallel QA invalidate the graph.
+  server: { middlewareMode: true, watch: null, hmr: false },
 });
 
 after(async () => {

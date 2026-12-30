@@ -1,10 +1,10 @@
 import {useState} from 'react';
 import {ChevronRight, ChevronLeft, Pencil, Ruler, Trophy, Dumbbell, ChartNoAxesCombined} from 'lucide-react';
-import {get,stamp,shift,format,sportNames,zoneNames,numSets,minutes,plural} from './model';
+import {get,stamp,shift,format,sportNames,workoutLabel,zoneNames,numSets,minutes,plural} from './model';
 import {adherence,stats,distance,editHistoryEntry,validateMeasurement} from './diaryData';
 import {SportIcon} from './Elements';
 import {workoutSports} from './metrics';
-import {weightText,recordText,pace,clock} from './workoutStats';
+import {weightText,recordText,pace,clock,mainSets} from './workoutStats';
 
 const periods=[['7','7 дней'],['30','30 дней'],['90','3 месяца'],['365','Год'],['all','Всё время'],['custom','Период']];
 const number = n=>n.toLocaleString('ru-RU',{maximumFractionDigits:2});
@@ -34,7 +34,9 @@ function Plot({points,label,render}) {
 
 function Measurements({state,update,today,start,end,toast}) {
  const records=state.measurements||{};
- const [date,setDate]=useState(today),[field,setField]=useState('weight'),[error,setError]=useState('');
+ // Follow midnight until the user picks a date or starts filling out a row.
+ const [selected,setDate]=useState(null),[field,setField]=useState('weight'),[error,setError]=useState('');
+ const date=selected??today;
  const dates=Object.keys(records).sort().filter(d=>d>=start&&d<=end);
  const points=dates.filter(d=>records[d][field]!=null).map(d=>({date:d,value:records[d][field]}));
  const unit=field==='weight'?'кг':'см';
@@ -43,7 +45,7 @@ function Measurements({state,update,today,start,end,toast}) {
    try {
      const row=validateMeasurement(Object.fromEntries(new FormData(e.currentTarget)));
      update({measurements:{...records,[date]:row}});
-     setField(Object.keys(row)[0]);setError('');
+     setField(Object.keys(row)[0]);setError('');if(date===today)setDate(null);
      toast?.('Замеры сохранены');
    } catch(err){setError(err.message)}
  }
@@ -56,7 +58,8 @@ function Measurements({state,update,today,start,end,toast}) {
    </section>
    <section className="surface stack"><h2 className="section-title">{records[date]?'Изменить замеры':'Новые замеры'}</h2>
     <label className="option">Дата замера<input className="field" type="date" value={date} max={today} min="1900-01-01" onChange={e=>{setDate(e.target.value);setError('')}}/></label>
-    <form className="stack" key={date} onSubmit={save}>
+    {date!==today&&<button className="textlink" type="button" onClick={()=>{setDate(null);setError('')}}>К сегодняшней дате</button>}
+    <form className="stack" key={date} onInput={()=>setDate(date)} onSubmit={save}>
       <div className="diary-fields">{Object.entries(measures).map(([k,label])=><label key={k} className="option">{label}, {k==='weight'?'кг':'см'}<input className="field" name={k} inputMode="decimal" defaultValue={records[date]?.[k]??''}/></label>)}</div>
       {error&&<p role="alert" className="danger">{error}</p>}
       <button className="btn" disabled={!date||date>today||date<'1900-01-01'}>Сохранить замеры</button>
@@ -92,7 +95,7 @@ function History({shown,entries,select,update,toast}) {
  }
  return <section className="surface stack"><h2 className="section-title">История занятий</h2>
    {shown.slice(0,limit).map(w=><div key={w.id} className="diary-entry">
-     <div className="row"><button className="template" onClick={()=>select(w.id)}><SportIcon sport={w.sport}/><span className="copy"><strong>{w.title}</strong><small>{full(w.date)} · {minutes(w.duration)} мин · {numSets(w)} подх.</small><small>{workoutSports(w).map(k=>sportNames[k]).join(' + ')}</small></span><ChevronRight/></button>
+     <div className="row"><button className="template" onClick={()=>select(w.id)}><SportIcon sport={w.sport}/><span className="copy"><strong>{w.title}</strong><small>{full(w.date)} · {minutes(w.duration)} мин · {numSets(w)} подх.</small><small>{workoutSports(w).map(k=>workoutLabel(k,w.place)).join(' + ')}</small></span><ChevronRight/></button>
      {update&&<button className="iconbtn" aria-label={'Исправить занятие '+w.title+' '+full(w.date)} onClick={()=>setEdit(edit===w.id?null:w.id)}><Pencil/></button>}</div>
      {edit===w.id&&<EditEntry entry={w} save={save} cancel={()=>setEdit(null)}/>}
    </div>)}
@@ -120,7 +123,8 @@ function DailyStats({data,unit,previous,period,sport,exercise}) {
  </section>
 }
 
-function Activity({data,start,end,state,sport}) {
+function Activity({data,start,end,state,sport,exercise}) {
+ const work=!sport&&!exercise&&mainSets(data.shown);
  const nDays=distance(start,end)+1;
  const dateKeys=Object.keys(state.plans||{}).filter(d=>d>=start&&d<=end);
  const {planned,completed}=adherence(state.plans||{},data.shown,dateKeys,p=>!sport||p.ids.some(id=>get(id).sport===sport));
@@ -130,6 +134,11 @@ function Activity({data,start,end,state,sport}) {
  const zones=Object.entries(data.zones).sort((a,b)=>b[1]-a[1]);
  return <section className="surface stack">
   <div className="split"><h2 className="section-title">Регулярность</h2><span className="meta">{plural(Object.keys(data.daily).length,['день','дня','дней'])} с занятиями</span></div>
+  {work.planned>0&&<div>
+   <div className="split"><small>Подходы основной части</small><b>{work.recorded} из {work.planned}</b></div>
+   <progress className="diary-bar" aria-label="Подходы основной части" value={work.recorded} max={work.planned}/>
+   <p className="meta">Только заданные подходы основной части сохранённых занятий. Разминка и заминка сюда не входят.</p>
+  </div>}
   {planned>0&&<div><div className="split"><small>Занятий в дни плана</small><b>{completed} из {planned}</b></div><progress className="diary-bar" value={completed} max={planned}/></div>}
   <div className="diary-heat" aria-label="Активность по дням">{dates.map(d=>{
     const count=data.daily[d]?.sets||0;
@@ -191,7 +200,7 @@ export function Progress({state={},today=stamp(),entries,select,update,toast}) {
    {selection.exercises.length>0&&<select className="field" aria-label="Упражнение для анализа" value={id} onChange={e=>setExercise(Number(e.target.value))}><option value="0">Все упражнения</option>{selection.exercises.map(k=><option key={k} value={k}>{get(k).display}</option>)}</select>}
    {!data.count?<section className="surface stack"><ChartNoAxesCombined size={30}/><h2 className="section-title">История занятий</h2><p className="muted">{entries.length?'В выбранном периоде нет таких тренировок.':'Завершите занятие хотя бы с одним подходом, чтобы здесь появились ваши результаты.'}</p></section>:<div className="twin" key={filter}>
     <div className="stack"><DailyStats {...{data,unit,previous,period,sport}} exercise={id}/><Records {...{entries,data,unit}}/></div>
-    <div className="stack"><Activity {...{data,start,end,state,sport}}/><History {...{entries,select,update,toast}} shown={data.shown}/></div>
+    <div className="stack"><Activity {...{data,start,end,state,sport}} exercise={id}/><History {...{entries,select,update,toast}} shown={data.shown}/></div>
    </div>}
    </>}
  </div>

@@ -2,7 +2,7 @@ import {useState,Fragment} from 'react';
 import {foodText,fmt} from './journal';
 import {ChevronRight, ChevronLeft, Plus, HeartPulse, Sparkles, Salad, Bookmark, Repeat2, X, CircleCheck, ChevronDown, ChevronUp, Copy, BookOpen, CalendarDays, Leaf, CalendarClock} from 'lucide-react';
 import {Hero,Item,Week,SetSummary,SportIcon} from './Elements';
-import {sportNames,weekDays,get,format,presets,shift,stamp,dateOf,zoneNames,numSets,minutes,plural} from './model';
+import {workoutLabel,weekDays,get,format,presets,shift,stamp,dateOf,zoneNames,numSets,minutes,plural} from './model';
 
 import {singlePlan,sessions,activate,appendSession,monthCells,schedule,adherence} from './diaryData';
 import {estimateMinutes} from './metrics';
@@ -196,7 +196,7 @@ function PlanDetails(props) {
  </div>
  <section className="surface stack">
  {list.length>1&&!locked&&<div className="wrap">{list.map((w,i)=><button key={i} className={'pill '+(!i?'on':'')} disabled={!i} onClick={()=>{setPlan(date,activate(plan,i));setRename(false)}}>{w.title}</button>)}</div>}
- <div className="split"><div><h2 className="section-title">{locked?active.title:plan.title}</h2><p className="muted">{ids.length>0?sportNames[locked?active.sport:plan.sport]+' · ':''}{locked?active.minutes:plan.minutes} мин · {plural(ids.length)}</p></div>
+ <div className="split"><div><h2 className="section-title">{locked?active.title:plan.title}</h2><p className="muted">{ids.length>0?workoutLabel(locked?active.sport:plan.sport,locked?active.place:plan.place)+' · ':''}{locked?active.minutes:plan.minutes} мин · {plural(ids.length)}</p></div>
  {!locked&&!past&&ids.length>0&&<button className="textlink" onClick={()=>setRename(!rename)}>{rename?'Закрыть':'Изменить'}</button>}</div>
  {rename&&!locked&&!past&&<PlanEditor {...{plan,change}} rest={prefs.rest} close={()=>setRename(false)}/>}
  {showUndo&&<div className="notebox split">План изменён<button className="textlink" onClick={undo}>Отменить</button></div>}

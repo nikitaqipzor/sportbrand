@@ -136,7 +136,7 @@ function workout(profile,pool,sport,index,day,week,previous) {
   }
   if(!count) return null;
   add(cool,'cooldown');
-  return {title:gym ? name : sports[sport],sport,ids,targets,minutes:Math.ceil(seconds/60),
+  return {title:gym ? name : sports[sport],sport,...(gym?{place:profile.place}:{}),ids,targets,minutes:Math.ceil(seconds/60),
     week:week+1,light:week%4===3,
     warmup:warm?'По плану':'Выделите время на разминку до начала.',
     cooldown:ids.includes(cool?.id)?'По плану':'Завершите в спокойном темпе.'};

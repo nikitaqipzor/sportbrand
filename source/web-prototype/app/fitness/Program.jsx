@@ -1,7 +1,8 @@
 'use client';
 import React, {useState,useRef} from 'react';
 import {ArrowLeft,ArrowRight,Check,CalendarDays,ChevronDown,RotateCcw,Search,X} from 'lucide-react';
-import {all,get,search,sportNames,gearNames,zoneNames,format,plural,presets} from './model';
+import {all,get,search,sportNames,gearNames,zoneNames,format,plural,exampleWeek} from './model';
+import {sessions} from './diaryData';
 import {defaults,levels,goals,splits,generate,applyProgram,missedDay,reschedule,plus} from './program.js';
 import './program.css';
 
@@ -72,16 +73,17 @@ function Overview({state,today,update,edit,go}) {
 
 function Preview({result,form,state,replace,setReplace,regen}){
   if(result.error)return <div className="pg-panel" role="alert">{result.error}</div>;
-  const {program,plans}=result;
+  const {program}=result;
   const effective=applyProgram(state,result,replace).plans;
-  const dates=Object.keys(plans);
   const clashes=Object.entries(state.plans).filter(([date,w])=>date>=program.start&&date<=program.end&&w.ids.length&&date!==state.active?.date&&!state.history.some(x=>x.date===date));
   const samples=Array.from({length:form.weeks},(_,index)=>Object.entries(effective)
-    .filter(([date,w])=>date>=plus(program.start,index*7)&&date<plus(program.start,(index+1)*7)&&w.ids.length)
-    .sort(([a],[b])=>a.localeCompare(b)));
+    .filter(([date])=>date>=plus(program.start,index*7)&&date<plus(program.start,(index+1)*7))
+    .sort(([a],[b])=>a.localeCompare(b))
+    .flatMap(([date,w])=>sessions(w).map((plan,i)=>[date,plan,i])));
+  const total=samples.reduce((n,week)=>n+week.length,0);
   return <>
     <div className="pg-banner"><CalendarDays/><div><h2 className="section-title">{form.goal}</h2>
-      <p>{format(program.start)} — {format(program.end)} · {dates.length} зан. по расчёту</p></div></div>
+      <p>{format(program.start)} — {format(program.end)} · {total} зан. в календаре</p></div></div>
     {clashes.length>0&&<div className="pg-panel stack">
       <label className="pg-check"><input type="checkbox" checked={replace} onChange={e=>setReplace(e.target.checked)}/>
         Заменить основные занятия в периоде программы ({clashes.length})</label>
@@ -91,11 +93,12 @@ function Preview({result,form,state,replace,setReplace,regen}){
     {samples.map((entries,index)=><details className="pg-week" key={index} open={index===0}>
       <summary>Неделя {index+1} · {(index+1)%4?'Рабочая':'Облегчённая'}<ChevronDown size={18}/></summary>
       {entries.length===0&&<p className="meta">Нет запланированных занятий.</p>}
-      {entries.map(([date,w])=><details className="pg-day" key={date}>
-        <summary><span>{dayText(date)} · {w.title}<small>{plural(w.ids.length)} · {w.minutes} мин</small></span><ChevronDown size={18}/></summary>
+      {entries.map(([date,w,i])=><details className="pg-day" key={date+'-'+i}>
+        <summary><span>{dayText(date)} · {w.title}{i>0?' · дополнительно':''}<small>{plural(w.ids.length)} · {w.minutes} мин</small></span><ChevronDown size={18}/></summary>
         {w.ids.map(id=>{
-          const t=w.targets?.[id];
-          return <div className="pg-detail" key={id}>{get(id)?.display||id}
+          const t=w.targets?.[id], exercise=get(id);
+          return <div className="pg-detail" key={id}>{exercise?.display||id}
+            {exercise?.eq&&<small className="pg-equipment">{exercise.eq}</small>}
             {t&&<small>{t.reason} · {t.sets} × {t.reps ? t.reps+' повт.' : [t.meters&&t.meters+' м',t.seconds&&t.seconds+' с'].filter(Boolean).join(' / ')}{t.weight?' · '+t.weight+' кг':''}{t.rest?' · отдых '+t.rest+' с':''}</small>}</div>;
         })}
         {[w.warmup,w.cooldown].filter(x=>x&&x!=='По плану').map(x=><small key={x}>{x}</small>)}
@@ -108,18 +111,49 @@ function Preview({result,form,state,replace,setReplace,regen}){
 export default function Program({state,update,today,go}) {
   const {prefs,programDraft}=state;
   const [editing,edit]=useState(!state.program||!!programDraft);
-  const [replace,setReplace]=useState(()=>prefs.onboarded===false&&Object.values(state.plans).every(w=>presets.some(p=>JSON.stringify(p)===JSON.stringify(w))));
+  // Approval belongs to this preview only. A new draft, calendar or day
+  // changes which workouts would be replaced.
+  const [approval,setApproval]=useState(null);
+  const replace=approval?.state===state&&approval.today===today;
+  const setReplace=allowed=>setApproval(allowed?{state,today}:null);
   const header=useRef(null);
   const step=programDraft?.step??0;
   const form=programDraft?.form??defaults(prefs);
-  const patch=delta=>update({programDraft:{step,form:{...form,...delta}}});
+  const first=prefs.onboarded===false;
+  const emptyCalendar=first&&!state.program&&!state.active&&!state.history.length&&!Object.keys(state.plans).length;
+  const offerDemo=emptyCalendar&&step===0&&!form.painNow&&!form.limits.length;
+  const skip=(withExample=false)=>{
+    // A blank diary defers the first programme. Do not carry the demo's
+    // all-sports inventory into that later visit to the wizard.
+    const deferred=emptyCalendar&&!withExample;
+    update({
+      ...(withExample&&offerDemo?{plans:exampleWeek(today)}:{}),
+      prefs:{...prefs,...(deferred?{...defaults(prefs),programDeferred:true}:{}),onboarded:true},
+      programDraft:null
+    });
+    go('today');
+  };
+  const patch=(delta,extra={})=>update({programDraft:{...programDraft,...extra,step,form:{...form,...delta}}});
+  const changePlace=place=>{
+    if(place===form.place)return;
+    // Only the untouched gym starter kit is a suggestion. Keep choices made
+    // in this draft, even after a reload, and respect existing profiles.
+    const fresh=(emptyCalendar||prefs.programDeferred===true)&&!programDraft?.gearPicked;
+    const starter=defaults({onboarded:false}).gear;
+    const switchHome=fresh&&place==='home'&&form.gear.join()===starter.join();
+    const switchBack=fresh&&place==='gym'&&programDraft?.usedHomeDefault;
+    const gear=switchHome?['body']:switchBack?starter:
+      place==='home'?form.gear.filter(x=>x!=='machine'):form.gear;
+    patch({place,gear},{usedHomeDefault:switchHome});
+  };
   const jump=n=>{
-    update({programDraft:{step:n,form}});
+    update({programDraft:{...programDraft,step:n,form}});
     header.current?.focus();
     window.scrollTo({top:0,behavior:'instant'});
   };
   const end=step===steps.length-1;
   const profile={...prefs,...form,name:form.name.trim(),onboarded:true};
+  delete profile.programDeferred;
   for(const [key] of numberInputs) profile[key]=form[key]===''?'':Number(String(form[key]).replace(',','.'));
   const result=end?generate(profile,today,all,state.history):null;
   const save=(includePlan)=>{
@@ -127,7 +161,7 @@ export default function Program({state,update,today,go}) {
     update({...plans,prefs:profile,programDraft:null});
     go(includePlan?'plan':'profile');
   };
-  const field=(key,label,items,multi=false,numbers=false)=><Choices label={label} items={items} value={form[key]} onChange={v=>patch({[key]:v})} multi={multi} numbers={numbers}/>;
+  const field=(key,label,items,multi=false,numbers=false)=><Choices label={label} items={items} value={form[key]} onChange={v=>patch({[key]:v},key==='gear'?{gearPicked:true}:{})} multi={multi} numbers={numbers}/>;
   let error='';
   if(step===0){
     for (const [key,label,min,max] of numberInputs) {
@@ -167,7 +201,7 @@ export default function Program({state,update,today,go}) {
       <label className="pg-check"><input type="checkbox" checked={form.autoExtend} onChange={e=>patch({autoExtend:e.target.checked})}/>Продолжать со следующего цикла автоматически</label>
     </>}
     {step===3&&<>
-      {form.sports.includes('gym')?<><Choices label="Место силовых занятий" items={{gym:'В зале',home:'Дома'}} value={form.place} onChange={place=>patch({place,gear:place==='home'?form.gear.filter(x=>x!=='machine'):form.gear})}/>
+      {form.sports.includes('gym')?<><Choices label="Место силовых занятий" items={{gym:'В зале',home:'Дома'}} value={form.place} onChange={changePlace}/>
         {field('gear','Что есть под рукой?',Object.fromEntries(Object.entries(gearNames).filter(([k])=>k!=='other'&&(k!=='machine'||form.place!=='home'))),true)}
         {field('priorities','Приоритетные мышцы',zoneNames,true)}</>:<p>Для выбранных видов спорта подберём задания на технику без специального дополнительного инвентаря.</p>}
       <p className="meta">Проверьте доступность инвентаря и места занятия перед началом тренировки.</p>
@@ -187,6 +221,12 @@ export default function Program({state,update,today,go}) {
       {end?<button className="btn" onClick={()=>save(!result.error)}>{result.error?'Сохранить только профиль':'Применить программу'}<Check/></button>
        :<button className="btn" disabled={!!error} onClick={()=>jump(step+1)}>{step===4?'Собрать программу':'Далее'}<ArrowRight/></button>}
     </div>
-    <button className="textlink" onClick={()=>{update({prefs:{...prefs,onboarded:true},programDraft:null});go('today')}}>{prefs.onboarded===false?'Пропустить настройку':'Отменить изменения'}</button>
+    {offerDemo?<div className="stack">
+      <button className="btn soft" onClick={()=>skip()}>Открыть пустой дневник</button>
+      <div className="pg-panel">
+        <p id="example-description" className="meta">Хотите посмотреть пример? Если пропустить настройку, в календаре появится демонстрационная неделя из пяти занятий.</p>
+        <button className="textlink" aria-describedby="example-description" onClick={()=>skip(true)}>Пропустить настройку</button>
+      </div>
+    </div>:<button className="textlink" onClick={()=>skip()}>{first?'Отменить настройку':'Отменить изменения'}</button>}
   </section>;
 }

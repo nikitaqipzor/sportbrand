@@ -1,196 +1,157 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { brief } from "./journal";
-import { get, shift, search, alternatives, plural } from "./model";
-import { estimateMinutes, compact } from "./metrics";
-export function localReply(text, state, today) {
-  const q = text.toLowerCase(),
-    { plans, prefs, active, history } = state,
-    plan = plans[today],
-    tomorrow = shift(today, 1);
-  const answers = brief({ ...state, today });
-  const summary = (i) => ({
-    text: answers[i][1],
-    go: answers[i][3],
-    label: answers[i][2],
-  });
-  if (/болит|боль|травм|больно/.test(q))
-    return {
-      text: "Прервите движение, вызывающее боль. Автоматически менять нагрузку не буду.",
-      go: "wellness",
-      label: "Отметить самочувствие",
-    };
-  if (/питан|калор|белок|белка|еда/.test(q)) return summary(3);
-  if (/восстан|сон|спал|энерги/.test(q)) return summary(2);
-  if (/мышц|нагрузк/.test(q)) {
-    const titles = new Set(
-      history
-        .filter((w) => w.date >= shift(today, -6) && w.date <= today)
-        .flatMap((w) =>
-          w.items.filter((i) => i.sets.length).map((i) => get(i.id).target),
-        ),
+import { localReply } from "./localCoach";
+export { localReply };
+
+const usd = (nanoUSD) =>
+  new Intl.NumberFormat("ru-RU", {
+    style: "currency",
+    currency: "USD",
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 6,
+  }).format(nanoUSD / 1e9);
+
+function CoachBudget({ info, online, enable, busy, refresh }) {
+  if (!info) return <small role="status">Проверяем настройки сервера…</small>;
+  const retry = (
+    <button
+      type="button"
+      disabled={busy}
+      className="textlink"
+      onClick={refresh}
+    >
+      Проверить снова
+    </button>
+  );
+  if (info.unavailable || !info.enabled)
+    return (
+      <div className="coach-usage">
+        <b>Ответы на устройстве</b>
+        <p className="meta">
+          {info.unavailable
+            ? "Нет связи с сервером."
+            : "Онлайн-тренер на сервере отключён."}{" "}
+          Вопросы остаются в дневнике. Запросов к OpenAI нет.
+        </p>
+        {retry}
+      </div>
     );
-    return {
-      text: titles.size
-        ? "За 7 дней в журнале встречаются следующие группы и навыки. " +
-          [...titles].join(" · ")
-        : "За 7 дней нет записей.",
-      go: "progress",
-      label: "Прогресс",
-    };
-  }
-  if (/прогресс|динамик/.test(q)) {
-    const term = q
-      .split(/по |для /)
-      .pop()
-      .replace(/жиму/, "жим")
-      .replace(/[?!]/g, "");
-    const ids = new Set(search({ q: term })),
-      out = history.flatMap((w) =>
-        w.items
-          .filter((i) => ids.has(i.id) && i.sets.length)
-          .map(
-            (i) =>
-              w.date +
-              " · " +
-              get(i.id).display +
-              " · " +
-              i.sets.length +
-              " подх. " +
-              (i.sets.some((v) => v.weight)
-                ? "до " + Math.max(...i.sets.map((v) => v.weight || 0)) + " кг"
-                : ""),
-          ),
-      );
-    return {
-      text:
-        out.slice(0, 6).join("\n") ||
-        "Не нашёл записей по этому названию. Проверьте журнал.",
-      go: "progress",
-      label: "Аналитика",
-    };
-  }
-  if (/программ|совмест|состав|плавание и/.test(q))
-    return {
-      text: "В конструкторе выберите виды спорта, свободные дни и длительность цикла. Перед сохранением проверьте чередование тренировок и дни отдыха.",
-      go: "program",
-      label: "Настроить программу",
-    };
-  if (/недел|отч[её]т/.test(q)) return summary(1);
-  if (/мин|перен|завтра|замен|дома/.test(q)) {
-    if (active)
-      return {
-        text: "Занятие уже началось. Измените упражнения на экране тренировки.",
-        go: "resume",
-        label: "Продолжить",
-      };
-    if (!plan?.ids.length)
-      return {
-        text: "Сегодня нет упражнений в плане.",
-        go: "plan",
-        label: "Расписание",
-      };
-    if (/перен|завтра/.test(q))
-      return plans[tomorrow]?.ids.length ||
-        plan.extra?.length ||
-        plans[tomorrow]?.extra?.length
-        ? {
-            text: "Есть другие занятия. Выберите дату вручную, чтобы сохранить их.",
-            go: "plan",
-            label: "Календарь",
-          }
-        : {
-            text:
-              "Перенести «" +
-              plan.title +
-              "» на завтра? Сегодня останется день отдыха.",
-            changes: {
-              [today]: {
-                title: "День отдыха",
-                sport: "gym",
-                ids: [],
-                minutes: 0,
-              },
-              [tomorrow]: plan,
-            },
-          };
-    if (
-      prefs.limits.length ||
-      prefs.painNow ||
-      prefs.checkins?.[today]?.discomfort?.length
-    )
-      return {
-        text: "При отмеченных ограничениях автоматическая перестройка отключена.",
-        go: "plan",
-        label: "Открыть план",
-      };
-    const limit = Number(q.match(/(\d+)\s*мин/)?.[1] || 30);
-    let ids = [...plan.ids],
-      targets = { ...plan.targets };
-    if (/замен|дома/.test(q)) {
-      for (const [i, id] of ids.entries()) {
-        if (
-          /дома/.test(q) ? get(id).gear === "body" : get(id).gear !== "barbell"
-        )
-          continue;
-        const candidate = alternatives(id, "equipment", [
-          ...ids,
-          ...(prefs.excluded || []),
-        ]).find(
-          (x) =>
-            get(x).gear === (q.includes("дома") ? "body" : "dumbbell") &&
-            prefs.gear.includes(get(x).gear),
-        );
-        if (candidate) {
-          ids[i] = candidate;
-          delete targets[id];
-        }
-      }
-      if (
-        ids.join() === plan.ids.join() ||
-        (q.includes("дома") && ids.some((i) => get(i).gear !== "body"))
-      )
-        return {
-          text: "Подходящих замен с вашим инвентарём недостаточно. Выберите варианты вручную.",
-          go: "library",
-          label: "Библиотека",
-        };
-    } else {
-      while (ids.length && estimateMinutes(ids, targets, prefs.rest) > limit)
-        ids = compact(plan, ids.length - 1);
-      if (!ids.length)
-        return { text: "На полное упражнение с отдыхом времени недостаточно." };
-    }
-    const minutes = estimateMinutes(ids, targets, prefs.rest);
-    return {
-      text:
-        minutes +
-        " мин · " +
-        plural(ids.length) +
-        "\n" +
-        ids.map((id) => get(id).display).join("\n"),
-      changes: { [today]: { ...plan, targets, ids, minutes } },
-    };
-  }
-  if (/сегодня|сейчас/.test(q)) return summary(0);
-  return {
-    text: "Могу показать недельный отчёт, питание, восстановление или изменить план. Например, напишите «У меня 30 минут».",
-  };
+  const capped = info.calls >= info.limit;
+  return (
+    <div className="coach-usage">
+      <div className="split">
+        <b>Запросы за сегодня</b>
+        <strong>
+          {info.calls} из {info.limit}
+        </strong>
+      </div>
+      <progress
+        aria-label="Использовано запросов"
+        value={Math.min(info.calls, info.limit)}
+        max={info.limit || 1}
+      />
+      <p className="meta">
+        Общий лимит сервера. Включает попытки без ответа. Обнуляется в полночь
+        по времени сервера.
+      </p>
+      {info.calls > 0 && (
+        <p className="meta">
+          Оценка по {info.priced} из {info.calls} запросов
+          {info.priced ? " · " + usd(info.nanoUSD) : " пока недоступна"}
+          {info.priced < info.calls ? ". По остальным расход неизвестен." : ""}
+        </p>
+      )}
+      <p className="meta">
+        {info.model} · до {info.maxOutput} токенов на ответ.
+        {info.rates &&
+          " При 1 000 входных и 250 выходных токенах без кэша один вопрос стоит около " +
+            usd(1000 * (1000 * info.rates.input + 250 * info.rates.output)) +
+            "."}
+      </p>
+      {capped ? (
+        <>
+          <b>Дневной лимит исчерпан. Отвечаю на устройстве.</b>
+          {retry}
+        </>
+      ) : (
+        <label className="row">
+          <input
+            type="checkbox"
+            checked={online}
+            disabled={busy}
+            onChange={(e) => enable(e.target.checked)}
+          />
+          <span>Использовать онлайн-тренера до выхода из раздела</span>
+        </label>
+      )}
+      <p className="meta">
+        После включения вопрос, цель, локальный ответ и сводки по занятиям, сну,
+        самочувствию и питанию передаются через сервер в OpenAI. Команды
+        изменения плана выполняются на устройстве. Стоимость зависит от числа
+        токенов. Фактические списания видны в счёте API.
+      </p>
+    </div>
+  );
 }
+
 export default function Trainer({ state, update, today, go }) {
   const [input, type] = useState(""),
     [pending, offer] = useState(null),
     [online, enable] = useState(false),
     [busy, wait] = useState(false),
+    [info, setInfo] = useState(null),
     [undo, remember] = useState(null);
+  const request = useRef(null);
+  const check = useRef(null);
+  useEffect(
+    () => () => {
+      request.current?.abort();
+      check.current?.abort();
+    },
+    [],
+  );
   const chat = state.chat || [],
     answers = brief({ ...state, today });
+  async function refresh() {
+    check.current?.abort();
+    const controller = new AbortController();
+    check.current = controller;
+    if (!info?.enabled) setInfo(null);
+    try {
+      const res = await fetch("/api/beta/coach/status", {
+        signal: AbortSignal.any([controller.signal, AbortSignal.timeout(5000)]),
+      });
+      if (!res.ok) throw Error();
+      const next = await res.json();
+      if (controller.signal.aborted) return;
+      if (!next.enabled || next.calls >= next.limit) enable(false);
+      setInfo(next);
+    } catch {
+      if (controller.signal.aborted) return;
+      enable(false);
+      setInfo({ unavailable: true });
+    }
+  }
   async function send(q) {
-    if (!q.trim() || busy) return;
+    if (!q.trim() || busy || request.current) return;
+    q = q.trim();
     type("");
     offer(null);
     wait(true);
     let reply = localReply(q, state, today);
-    if (online && !reply.changes && !/бол|травм/i.test(q)) {
+    let usage;
+    if (
+      online &&
+      info?.enabled &&
+      info.calls < info.limit &&
+      !reply.localOnly &&
+      !reply.changes &&
+      !/бол|травм/i.test(q)
+    ) {
+      const controller = new AbortController();
+      check.current?.abort();
+      request.current = controller;
+      let reason = "Онлайн-ответ не получен.";
       try {
         const res = await fetch("/api/beta/coach", {
           method: "POST",
@@ -203,11 +164,23 @@ export default function Trainer({ state, update, today, go }) {
               local: reply.text,
             },
           }),
-          signal: AbortSignal.timeout(25000),
+          signal: AbortSignal.any([
+            controller.signal,
+            AbortSignal.timeout(25000),
+          ]),
         });
-        if (!res.ok) throw Error();
         const result = await res.json();
-        if (!result.text) throw Error();
+        if (controller.signal.aborted) return;
+        if (result.budget) {
+          setInfo(result.budget);
+          if (result.budget.calls >= result.budget.limit) enable(false);
+        }
+        usage = result.usage;
+        if (res.status === 429)
+          reason = result.budget
+            ? "Дневной лимит исчерпан."
+            : "Слишком много запросов за минуту.";
+        if (!res.ok || !result.text) throw Error();
         reply = {
           text: result.text,
           online: true,
@@ -215,7 +188,12 @@ export default function Trainer({ state, update, today, go }) {
           label: "Перейти",
         };
       } catch {
-        reply.text = "Онлайн-режим недоступен. " + reply.text;
+        if (controller.signal.aborted) return;
+        enable(false);
+        void refresh();
+        reply.text = reason + " Отвечаю на устройстве. " + reply.text;
+      } finally {
+        request.current = null;
       }
     }
     if (reply.changes) offer(reply.changes);
@@ -228,6 +206,7 @@ export default function Trainer({ state, update, today, go }) {
           online: !!reply.online,
           go: reply.go,
           label: reply.label,
+          ...(usage ? { usage } : {}),
         },
       ].slice(-60),
     });
@@ -281,17 +260,14 @@ export default function Trainer({ state, update, today, go }) {
             Отправить
           </button>
         </form>
-        <details>
+        <details
+          className="disclose"
+          onToggle={(event) => {
+            if (event.currentTarget.open && !busy) void refresh();
+          }}
+        >
           <summary>Онлайн-режим и данные</summary>
-          <label className="row">
-            <input
-              type="checkbox"
-              checked={online}
-              onChange={(e) => enable(e.target.checked)}
-            />
-            Отправлять вопрос, цель и сводки дневника в OpenAI через настроенный
-            сервер до выхода с экрана. Возможна тарификация API.
-          </label>
+          <CoachBudget {...{ info, online, enable, busy, refresh }} />
         </details>
       </section>
       {busy && <p role="status">Получаю ответ…</p>}
@@ -313,6 +289,14 @@ export default function Trainer({ state, update, today, go }) {
             {m.online ? "Онлайн" : "На устройстве"} · {m.q}
           </small>
           <p style={{ whiteSpace: "pre-line" }}>{m.answer}</p>
+          {m.usage && (
+            <small>
+              API · вход {m.usage.input} · выход {m.usage.output} токенов
+              {m.usage.nanoUSD != null
+                ? " · ≈ " + usd(m.usage.nanoUSD)
+                : " · стоимость неизвестна"}
+            </small>
+          )}
           {i === 0 && pending && (
             <div className="wrap">
               <button

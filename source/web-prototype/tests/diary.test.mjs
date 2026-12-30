@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {monthCells,activate,appendSession,stats,schedule,editHistoryEntry,validateMeasurement,adherence} from '../app/fitness/diaryData.js';
 
+import {mainSets} from '../app/fitness/workoutStats.js';
+
 const gym={title:'Зал',ids:[1],targets:{1:{sets:3,weight:42.5}}},swim={title:'Вода',ids:[2]};
 const today='2026-12-28',tomorrow='2026-12-29';
 const lookup=id=>id===1?{sport:'gym',zones:['arms']}:{sport:'swim',zones:[]};
@@ -41,4 +43,21 @@ test('history corrections retain metadata and reject incomplete sets',()=>{
  assert.equal(entry.items[0].sets[0].weight,10);
  assert.deepEqual(validateMeasurement({arm:'30,4',weight:'82'}),{arm:30.4,weight:82});
  assert.throws(()=>validateMeasurement({arm:'0'}));
+});
+
+test('attendance and planned working sets differ after a warm-up, extra sets or a replacement', () => {
+  const targets = {
+    1:{phase:'warmup',sets:1},2:{phase:'main',sets:2},3:{phase:'main',sets:3},
+    4:{phase:'cooldown',sets:1},5:{phase:'main',sets:5},
+    6:{phase:'main',sets:2},7:{phase:'main',sets:-1}
+  };
+  const items = [{id:1,sets:[{seconds:30}]},{id:2,sets:[{kind:'warmup'}]},
+    {id:3,sets:[],skipped:true},{id:4,sets:[{seconds:10}]},
+    {id:6,replaced:true,sets:[{}]},{id:7,sets:[{}]},{id:8,sets:[{}]}];
+  const work={targets,items};
+  assert.deepEqual(mainSets([work]),{recorded:0,planned:5});
+  items.push({id:2,sets:[{},{},{}]});
+  assert.deepEqual(mainSets([work]),{recorded:2,planned:5});
+  assert.deepEqual(mainSets([entry,work,work]),{recorded:4,planned:10});
+  assert.deepEqual(mainSets([entry]),{recorded:0,planned:0});
 });

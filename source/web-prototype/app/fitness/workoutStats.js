@@ -64,3 +64,26 @@ export function totals(entry) {
     count:sets.length
   };
 }
+
+// Use the targets saved with the session. A later calendar edit cannot change
+// this result. Omit unprescribed replacements and any targets left behind
+// when a session was shortened. Extra sets don't fill another exercise's gap.
+export function mainSets(entries) {
+  let recorded = 0, planned = 0;
+  for (const entry of entries) {
+    const rows = new Map();
+    for (const item of entry.items) {
+      const target = entry.targets?.[item.id];
+      if (item.replaced || target?.phase !== 'main' ||
+          !Number.isSafeInteger(target.sets) || target.sets < 1) continue;
+      const done = item.sets.filter(s => s.kind !== 'warmup').length;
+      rows.set(item.id, (rows.get(item.id) || 0) + done);
+    }
+    for (const [id, done] of rows) {
+      const count = entry.targets[id].sets;
+      planned += count;
+      recorded += Math.min(done, count);
+    }
+  }
+  return {recorded, planned};
+}

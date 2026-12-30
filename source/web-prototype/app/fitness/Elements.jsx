@@ -1,8 +1,8 @@
-import {clock, pace, priorSets, result, recordText, totals, weightLabel, weightNumber, weightText} from './workoutStats.js';
+import {clock, mainSets, pace, priorSets, result, recordText, totals, weightLabel, weightNumber, weightText} from './workoutStats.js';
 import {useMemo} from 'react';
 import {Activity, Bike, Bookmark, CalendarDays, Check, ChevronRight, CircleUserRound, Dumbbell, HeartPulse, House, LibraryBig, ChartNoAxesColumn, Waves, Sparkles, Salad, SlidersHorizontal, Play, Clock3} from 'lucide-react';
 import {bodyMap} from './body';
-import {get, sportNames, gearNames,format,weekDays,dateOf,plural} from './model';
+import {get, workoutLabel, sportNames, gearNames,format,weekDays,dateOf,plural} from './model';
 
 const photos={15:[4,241,130,198],16:[4,465,130,197],17:[4,686,130,200],19:[4,911,130,196],21:[4,18,792,198],28:[4,464,792,196],29:[4,240,792,198],32:[4,688,792,197],35:[4,909,792,197],20:[2,10,109,235,185],22:[2,532,106,240,187],23:[2,793,105,240,190],24:[2,1056,105,237,189],25:[2,11,668,239,189],26:[2,276,667,240,191],27:[2,537,668,240,190]};
 function Basketball({size}){
@@ -45,7 +45,7 @@ export function Week({today,day,plans,history,select}){
 export function Hero({plan,active,onLaunch,onPlan,onShorten,pain,finished}){
  const current=active||plan;
  return <div className={'hero hero-'+current.sport}>
- <div className="hero-content"><div className="tag"><SportIcon sport={current.sport} size={17}/>{sportNames[current.sport]}<span/> {active?(active.pausedAt?'На паузе':'Идёт занятие'):finished?'Повтор занятия':'Сегодня'}</div>
+ <div className="hero-content"><div className="tag"><SportIcon sport={current.sport} size={17}/>{workoutLabel(current.sport,current.place)}<span/> {active?(active.pausedAt?'На паузе':'Идёт занятие'):finished?'Повтор занятия':'Сегодня'}</div>
  <h2>{current.title}</h2><div className="hero-data"><Clock3 size={17}/>{current.minutes} мин <i/>{plural(active?active.items.length:current.ids.length)}</div>
  <button className="btn lime" onClick={onLaunch}><Play size={17} fill="currentColor"/>{active?'Продолжить':finished?'Повторить тренировку':'Начать тренировку'}</button></div>
  <div className="hero-foot">{!active&&current.ids.length>1&&<button onClick={onShorten}><SlidersHorizontal/>Укоротить</button>}<button onClick={onPlan}><CalendarDays/>План</button><button onClick={pain}><HeartPulse/>Есть боль</button></div></div>
@@ -57,6 +57,7 @@ export function SetSummary({entry,history=[],prefs={}}){
  const previous=past.filter(w=>w.sport===entry.sport && w.title===entry.title).sort((a,b)=>b.finishedAt-a.finishedAt)[0];
  const delta=previous?volume-totals(previous).volume:0;
  const scheduled=entry.items.filter(i=>!i.replaced);
+ const work=mainSets([entry]);
  const achieved=scheduled.filter(x=>x.sets.length).length;
  const records=rows.map(i=>recordText(i.sets,priorSets(past,i.id),prefs.units));
  const unit=prefs.units;
@@ -64,7 +65,7 @@ export function SetSummary({entry,history=[],prefs={}}){
    achieved<scheduled.length?'Проверьте, какие упражнения из плана остались без записей.':
    'На следующей тренировке сравните подходы с сегодняшними записями.';
  return <div className="surface stack aw-summary">
-   <div><h2 className="section-title">{entry.title}</h2><span className="muted">{format(entry.date,{day:'numeric',month:'long',year:'numeric'})} · {sportNames[entry.sport]||'Смешанная'}</span></div>
+   <div><h2 className="section-title">{entry.title}</h2><span className="muted">{format(entry.date,{day:'numeric',month:'long',year:'numeric'})} · {workoutLabel(entry.sport,entry.place)||'Смешанная'}</span></div>
    <div className="numbers">
      <div><b>{clock(entry.duration)}</b><small>время</small></div>
      <div><b>{count}</b><small>всего записей</small></div>
@@ -74,6 +75,11 @@ export function SetSummary({entry,history=[],prefs={}}){
    </div>
    <div>
      <p>Упражнений с записями {achieved} из {scheduled.length}{entry.effort?' · Сложность '+entry.effort+'/10':''}</p>
+     {work.planned>0&&<div className="stack" style={{gap:4,marginTop:12}}>
+       <div className="split"><small>Подходы основной части</small><b>{work.recorded} из {work.planned}</b></div>
+       <progress className="diary-bar" aria-label="Подходы основной части" value={work.recorded} max={work.planned}/>
+       <small>Учитываем заданные подходы упражнений с пометкой «Основная часть». Разминка и заминка сюда не входят.</small>
+     </div>}
      {previous&&<p className="muted">В прошлый раз · {format(previous.date)} · {clock(previous.duration)} · записей {totals(previous).count}
        {!!volume&&!!totals(previous).volume&&<span> · {delta===0?'тот же объём':(delta>0?'+':'−')+weightText(Math.abs(delta),unit)+' по объёму'}</span>}
      </p>}
@@ -83,7 +89,7 @@ export function SetSummary({entry,history=[],prefs={}}){
      <b>{get(x.id).display}</b>{x.replaced&&<span className="meta"> · до замены</span>}
      {x.superset&&<p className="meta">Суперсет с упражнением «{get(x.superset)?.display}»</p>}
      {records[i]&&<p className="aw-record">{records[i]}</p>}
-     {entry.targets?.[x.id]?.sets&&<p className="meta">Рабочие записи {x.sets.filter(v=>v.kind!=='warmup').length} из {entry.targets[x.id].sets}</p>}
+     {['warmup','cooldown'].includes(entry.targets?.[x.id]?.phase)?<p className="meta">{entry.targets[x.id].phase==='warmup'?'Разминка':'Заминка'}</p>:entry.targets?.[x.id]?.sets&&<p className="meta">Рабочие записи {x.sets.filter(v=>v.kind!=='warmup').length} из {entry.targets[x.id].sets}</p>}
      {x.sets.map((set,j)=><p key={j} className="muted">{j+1}. {result(set,unit)} {pace(set,get(x.id).sport)}</p>)}
      {x.note&&<p className="aw-note">{x.note}</p>}
    </div>)}

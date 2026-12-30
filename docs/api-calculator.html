@@ -1,0 +1,567 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Бюджет онлайн-тренера · Athletica AI</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: #f2f5f1;
+        color: #132e27;
+        font:
+          16px/1.48 "Segoe UI",
+          sans-serif;
+        font-variant-numeric: tabular-nums;
+      }
+      main {
+        max-width: 1060px;
+        margin: auto;
+        padding: 36px 22px;
+      }
+      header,
+      .title,
+      .spread,
+      .model {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+      }
+      header {
+        border-bottom: 1px solid #d0dcd3;
+        padding-bottom: 17px;
+        flex-wrap: wrap;
+      }
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        font-weight: 750;
+        font-size: 20px;
+        letter-spacing: -0.75px;
+      }
+      header small {
+        color: #4b6a61;
+      }
+      h1 {
+        font-size: clamp(30px, 5vw, 46px);
+        letter-spacing: -0.045em;
+        line-height: 1.1;
+        margin: 30px 0 10px;
+      }
+      h2,
+      p {
+        margin: 0;
+      }
+      h2 {
+        letter-spacing: -0.4px;
+        font-size: 20px;
+      }
+      p {
+        color: #45645a;
+      }
+      .two {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 18px;
+        margin-top: 22px;
+      }
+      section,
+      form {
+        background: #fff;
+        border: 1px solid #d6e3da;
+        padding: 25px;
+        border-radius: 22px;
+        min-width: 0;
+      }
+      .fields {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 14px 18px;
+        margin-top: 16px;
+      }
+      label {
+        display: block;
+        font-weight: 550;
+        font-size: 14px;
+        min-width: 0;
+      }
+      input,
+      select,
+      button {
+        font: inherit;
+        color: inherit;
+        background: white;
+        border: 1px solid #bfd1c6;
+        border-radius: 10px;
+      }
+      input,
+      select {
+        display: block;
+        padding: 10px;
+        width: 100%;
+        margin-top: 5px;
+        font-size: 17px;
+      }
+      select {
+        font-size: 16px;
+      }
+      button,
+      a {
+        cursor: pointer;
+        color: #115d43;
+      }
+      button {
+        padding: 6px 13px;
+        font-size: 14px;
+        font-weight: 600;
+      }
+      button:hover {
+        background: #e4f5e6;
+      }
+      input:invalid {
+        border-color: #be4c1b;
+      }
+      input:focus-visible,
+      select:focus-visible,
+      button:focus-visible {
+        outline: 3px solid #72b293;
+        outline-offset: 2px;
+      }
+      summary {
+        cursor: pointer;
+        font-weight: 600;
+      }
+      small {
+        font-size: 14px;
+        line-height: 1.5;
+      }
+      form small {
+        color: #4f685f;
+        display: block;
+        margin-top: 16px;
+      }
+      .cost {
+        background: #103d32;
+        border: 0;
+        color: #fff;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        gap: 18px;
+      }
+      .cost p,
+      .cost small {
+        color: #d6e7df;
+      }
+      .big {
+        font-size: clamp(40px, 5.4vw, 64px);
+        line-height: 1.3;
+        letter-spacing: -0.05em;
+        color: #c2ff74;
+        overflow-wrap: anywhere;
+        font-weight: 650;
+      }
+      .track {
+        background: #458e73;
+        height: 9px;
+        border-radius: 8px;
+        overflow: hidden;
+        margin: 14px 0 8px;
+      }
+      .track div {
+        height: 100%;
+        background: #c2ff74;
+      }
+      .spread {
+        align-items: baseline;
+        margin: 8px 0;
+        flex-wrap: wrap;
+      }
+      .spread b {
+        white-space: nowrap;
+      }
+      .note {
+        border-top: 1px solid #497064;
+        padding-top: 15px;
+      }
+      .note b {
+        color: #c2ff74;
+      }
+      .compare {
+        margin-top: 18px;
+      }
+      .model {
+        padding: 12px 0;
+        border-bottom: 1px solid #e0eae3;
+        flex-wrap: wrap;
+      }
+      .model div {
+        flex: 1;
+      }
+      .model span {
+        display: block;
+        font-size: 14px;
+        color: #49645b;
+      }
+      .model b {
+        white-space: nowrap;
+      }
+      .model strong {
+        display: block;
+      }
+      .model.active strong:after {
+        content: " · выбрана";
+        font-weight: 500;
+        color: #386d4c;
+      }
+      .compare p {
+        margin: 6px 0 8px;
+      }
+      .calc {
+        margin: 20px 0 8px;
+        background: #eef5e9;
+        padding: 16px;
+        border-radius: 12px;
+        overflow-wrap: anywhere;
+      }
+      details p {
+        font-size: 15px;
+      }
+      footer {
+        margin: 18px 4px;
+        color: #476458;
+        font-size: 14px;
+      }
+      @media (max-width: 755px) {
+        .two {
+          grid-template-columns: 1fr;
+        }
+        main {
+          padding: 20px 12px;
+        }
+        section,
+        form {
+          padding: 18px;
+        }
+        .fields {
+          gap: 12px;
+        }
+        .cost {
+          gap: 10px;
+        }
+      }
+      @media (max-width: 390px) {
+        .fields label {
+          display: flex;
+          flex-direction: column;
+          justify-content: space-between;
+        }
+        .model div {
+          flex-basis: 100%;
+        }
+        h2 {
+          font-size: 18px;
+        }
+        .title {
+          flex-wrap: wrap;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <div class="brand">
+          <svg width="32" height="28" viewBox="0 0 32 28" aria-hidden="true">
+            <path
+              fill="#103d32"
+              d="M0 26 14 2h6L6 26zm10 0L21 7l3 5-8 14zm10 0 6-10 6 10z"
+            /></svg
+          >Athletica AI
+        </div>
+        <small>Планирование расходов · 30 декабря 2026</small>
+      </header>
+      <h1>Бюджет онлайн-тренера</h1>
+      <p>
+        Учитываются только обращения к модели. Дневник, 3D и локальные команды
+        работают без оплаты API.
+      </p>
+      <div class="two">
+        <form id="params">
+          <div class="title">
+            <h2>Сценарий теста</h2>
+            <button type="reset">Сбросить</button>
+          </div>
+          <div class="fields">
+            <label style="grid-column: 1/-1"
+              >Модель<select id="model"></select
+            ></label>
+            <label
+              >Человек в день<input
+                id="people"
+                type="number"
+                min="1"
+                max="100000"
+                value="1"
+                required
+            /></label>
+            <label
+              >Дней с вопросами<input
+                id="days"
+                type="number"
+                min="1"
+                max="366"
+                value="31"
+                required
+            /></label>
+            <label
+              >Онлайн-вопросов на человека в день<input
+                id="questions"
+                type="number"
+                min="0"
+                max="1000"
+                value="5"
+                required
+            /></label>
+            <label
+              >Общий лимит сервера в день<input
+                id="cap"
+                type="number"
+                min="0"
+                max="9999999"
+                value="10"
+                required
+            /></label>
+            <label
+              >Токенов на входе<input
+                id="input"
+                type="number"
+                min="1"
+                max="272000"
+                value="1000"
+                required
+            /></label>
+            <label
+              >Токенов на выходе<input
+                id="output"
+                type="number"
+                min="1"
+                max="650"
+                value="250"
+                required
+            /></label>
+          </div>
+          <small
+            >Сценарий не меняет настройки приложения. Введите 0 вопросов для
+            локального режима. Общий лимит по умолчанию составляет 10 попыток в
+            день на всех.</small
+          >
+        </form>
+        <section class="cost" aria-live="polite" aria-atomic="true">
+          <div>
+            <h2>Оценка за период</h2>
+            <div class="big" id="total"></div>
+            <p id="count"></p>
+          </div>
+          <div id="breakdown">
+            <div class="spread"><span>Один запрос</span><b id="one"></b></div>
+            <div class="track"><div id="bar"></div></div>
+            <div class="spread">
+              <span>Входные токены</span><b id="inCost"></b>
+            </div>
+            <div class="spread">
+              <span>Выходные токены</span><b id="outCost"></b>
+            </div>
+            <div class="spread">
+              <span>Без дневного лимита</span><b id="full"></b>
+            </div>
+          </div>
+          <div class="note">
+            <b id="warning"></b>
+            <p id="explain"></p>
+          </div>
+        </section>
+      </div>
+      <section class="compare" id="detail">
+        <h2>Стоимость по моделям</h2>
+        <p>
+          Одинаковое число запросов и токенов с учётом лимита. Качество ответов
+          нужно сравнить отдельно.
+        </p>
+        <div id="rows"></div>
+        <div id="formula" class="calc"></div>
+        <details>
+          <summary>Что входит в расчёт</summary>
+          <p>
+            Стандартные цены OpenAI в долларах за миллион токенов при коротком
+            контексте, без кэширования, повторов, других инструментов, налогов и
+            хостинга. Каждый допущенный запрос в примере получает ответ заданной
+            длины. Вход включает инструкции, схему ответа, вопрос и сводку. В
+            выход входят внутренние токены рассуждения и JSON. Приложение
+            запрашивает до 650 выходных токенов.
+          </p>
+          <p>
+            Попытка занимает место до ответа. Сборка может отклонить частые
+            запросы, а при сбое расход иногда неизвестен. Дневной лимит
+            ограничивает количество попыток. Фактическую стоимость сверяйте со
+            счётом провайдера. При включённом кэшировании стоимость чтения и
+            записи различается.
+          </p>
+        </details>
+      </section>
+      <footer>
+        Калькулятор работает локально.
+        <a href="https://developers.openai.com/api/docs/pricing"
+          >Тарифы OpenAI</a
+        >
+        ·
+        <a href="https://developers.openai.com/api/docs/guides/reasoning"
+          >Выходные токены</a
+        >
+      </footer>
+    </main>
+    <script>
+      const rates = {
+        "gpt-6.3-astra": {
+          input: 8,
+          output: 40,
+          read: 0.4,
+          write30: 10,
+          write12: 20,
+        },
+        "gpt-6.2-sol": {
+          input: 2,
+          output: 10,
+          read: 0.1,
+          write30: 2.5,
+          write12: 5,
+        },
+        "gpt-6.1-terra": {
+          input: 1,
+          output: 5,
+          read: 0.05,
+          write30: 1.25,
+          write12: 2.5,
+        },
+        "gpt-6-luna": {
+          input: 0.1,
+          output: 0.5,
+          read: 0.01,
+          write30: 0.125,
+          write12: 0.25,
+        },
+      };
+      const el = (id) => document.getElementById(id),
+        value = (id) => el(id).valueAsNumber;
+      const number = (n) => n.toLocaleString("ru-RU");
+      const money = (n, fixed = false) =>
+        n.toLocaleString("ru-RU", {
+          style: "currency",
+          currency: "USD",
+          minimumFractionDigits: 2,
+          maximumFractionDigits: fixed && n >= 0.01 ? 2 : 8,
+        });
+      const print = (id, s) => (el(id).textContent = s);
+      for (const key of Object.keys(rates))
+        el("model").add(new Option(key, key));
+      function update() {
+        const valid = el("params").checkValidity();
+        el("detail").hidden = el("breakdown").hidden = !valid;
+        if (!valid) {
+          print("total", "—");
+          print("count", "Проверьте выделенные поля.");
+          print("warning", "Нужны целые числа в заданных пределах.");
+          print("explain", "На выходе допустимо от 1 до 650 токенов.");
+          return;
+        }
+        const model = el("model").value,
+          rate = rates[model],
+          i = value("input"),
+          o = value("output"),
+          d = value("days");
+        const daily = value("questions") * value("people"),
+          cap = value("cap"),
+          n = Math.min(cap, daily) * d;
+        // Match coach-cost.mjs before formatting a half-cent total.
+        const cost = (r, count, output = o) =>
+          (count * Math.round(1000 * (i * r.input + output * r.output))) / 1e9;
+        const a = (rate.input * i) / 1e6,
+          b = (rate.output * o) / 1e6;
+        print("total", money(cost(rate, n), true));
+        print(
+          "count",
+          "Онлайн-запросов за период — " +
+            number(n) +
+            " из " +
+            number(daily * d),
+        );
+        print("one", money(cost(rate, 1)));
+        print("inCost", money(n * a));
+        print("outCost", money(n * b));
+        print("full", money(cost(rate, daily * d), true));
+        el("bar").style.width = (100 * a) / (a + b) + "%";
+        print(
+          "warning",
+          daily > cap
+            ? "Сверх лимита останется " +
+                number((daily - cap) * d) +
+                " из запланированных вопросов."
+            : daily
+              ? "Все вопросы укладываются в лимит."
+              : "Достаточно локального режима.",
+        );
+        print(
+          "explain",
+          daily > cap
+            ? "Для всего объёма нужен общий лимит от " +
+                number(daily) +
+                " попыток в день."
+            : "При тех же входных данных и 650 токенах на выходе оценка за период составит " +
+                money(cost(rate, n, 650), true) +
+                ".",
+        );
+        print(
+          "formula",
+          "Стоимость одного запроса ≈ (" +
+            number(i) +
+            " × " +
+            number(rate.input) +
+            " + " +
+            number(o) +
+            " × " +
+            number(rate.output) +
+            ") / 1 000 000 = " +
+            money(cost(rate, 1)),
+        );
+        el("rows").replaceChildren();
+        for (const [name, r] of Object.entries(rates)) {
+          const row = document.createElement("div");
+          row.className = "model" + (name === model ? " active" : "");
+          const info = document.createElement("div"),
+            label = document.createElement("strong"),
+            price = document.createElement("span"),
+            amount = document.createElement("b");
+          label.textContent = name;
+          price.textContent =
+            "За 1 млн токенов · вход " +
+            money(r.input) +
+            " · выход " +
+            money(r.output);
+          amount.textContent = money(cost(r, n), true);
+          info.append(label, price);
+          row.append(info, amount);
+          el("rows").append(row);
+        }
+      }
+      el("params").oninput = update;
+      el("params").onreset = () => setTimeout(update, 0);
+      el("params").onsubmit = (e) => e.preventDefault();
+      update();
+    </script>
+  </body>
+</html>

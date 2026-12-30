@@ -19,7 +19,8 @@ import { Library, Catalog, Exercise, Swap } from "./Library";
 import { Today, Plan, Progress } from "./Diary";
 import Support from "./Support";
 import { catalog, all } from "./model";
-import { readVault, writeVault } from "./vault";
+import { alternateDiary, draftKey, readVault, writeVault } from "./vault";
+import { AlternateDiary, DraftCopies, SaveConflict, VaultUnavailable } from "./SaveConflict";
 import { validate } from "./backup";
 import { compact, estimateMinutes } from "./metrics";
 import Program from "./Program.jsx";
@@ -37,6 +38,13 @@ function pendingSave(value) {
   } catch {
     /* IndexedDB remains the primary store. */
   }
+}
+function preserveDraft(data, writer, message, key = draftKey(writer)) {
+  const draft = { data, writer, message, draftKey: key };
+  // Persist the marker synchronously, before the separate durable write.
+  // A reload must never promote a conflicted draft to the current diary.
+  pendingSave(draft);
+  return draft;
 }
 const pageLabels = {
   program: "Моя программа",
@@ -103,7 +111,10 @@ export default function Fitness() {
     [pickCount, countSet] = useState(3);
   const rev = useRef(0),
     queue = useRef(Promise.resolve()),
-    [conflict, warn] = useState(""),
+    [conflict, warn] = useState(null),
+    [unavailable, block] = useState(null),
+    [alternate, setAlternate] = useState(null),
+    [hidden, hideAlternate] = useState(false),
     [journalDay, journalDate] = useState("");
   const route = useRef([]),
     pos = useRef(0),
@@ -131,21 +142,46 @@ export default function Fitness() {
       const d = stamp();
       setToday(d);
       setDate(d);
+      let pending, snapshot;
       try {
-        const snapshot = await readVault();
-        if (cancelled) return;
+        pending = JSON.parse(sessionStorage.getItem(pendingKey));
+      } catch {}
+      try {
+        snapshot = await readVault();
+      } catch {
+        if (!cancelled)
+          block({ pending: pending?.data, alternate: alternateDiary() });
+        return;
+      }
+      if (cancelled) return;
+      const legacy = alternateDiary(snapshot?.data);
+      setAlternate(legacy);
+      try {
         rev.current = snapshot?.rev || 0;
-        let pending;
-        try {
-          pending = JSON.parse(sessionStorage.getItem(pendingKey));
-        } catch {}
         const recover =
           pending &&
-          (pending.rev === rev.current || pending.writer === snapshot?.writer);
+          !pending.draftKey &&
+          (pending.rev === rev.current ||
+            (pending.writer && pending.writer === snapshot?.writer));
+        if (pending?.data && !recover) {
+          unreadable.current = true;
+          warn(preserveDraft(
+            pending.data,
+            pending.writer || crypto.randomUUID(),
+            pending.message || "После записи в другой вкладке остались несохранённые изменения.",
+            pending.draftKey?.startsWith?.("conflict:") ? pending.draftKey : undefined,
+          ));
+          return;
+        }
+        const migrate = !snapshot && !recover && legacy;
         const s = validate(
-          recover ? pending.data : snapshot ? snapshot.data : readState(d),
+          recover ? pending.data :
+            snapshot ? snapshot.data :
+              migrate ? JSON.parse(legacy)?.data : readState(),
         );
         catalog.installCustom(s.custom);
+        // Only validated data can enter the normal revision-checked queue.
+        if (migrate) setAlternate(null);
         if (snapshot && !recover) stored.current = s;
         set(s);
         window.addEventListener("hashchange", openHash);
@@ -156,7 +192,7 @@ export default function Fitness() {
         if (!cancelled) {
           fail(true);
           unreadable.current = true;
-          set(initial(d));
+          set(initial());
           setPage("settings");
         }
       }
@@ -188,9 +224,12 @@ export default function Fitness() {
         if (stored.current === state) pendingSave(null);
         fail(false);
       } catch (e) {
-        fail(true);
-        warn(e.message);
         unreadable.current = true;
+        // A newer state may already be queued while this transaction fails.
+        const message = e instanceof DOMException
+          ? "Не удалось записать изменения. Проверьте доступ к данным сайта и свободное место на устройстве."
+          : e.message;
+        warn(preserveDraft(stored.current, writer.current, message));
       }
     });
   }, [state]);
@@ -225,6 +264,17 @@ export default function Fitness() {
       document.removeEventListener("visibilitychange", keep);
     };
   }, [wake]);
+  if (unavailable) return <VaultUnavailable {...unavailable} />;
+  if (conflict)
+    return (
+      <SaveConflict
+        draft={conflict}
+        reopen={() => {
+          pendingSave(null);
+          window.location.reload();
+        }}
+      />
+    );
   if (!state)
     return (
       <main className="loading">
@@ -334,6 +384,7 @@ export default function Fitness() {
           title: plan.title,
           targets: plan.targets,
           sport: plan.sport,
+          place: plan.place,
           minutes: plan.minutes,
         },
       });
@@ -556,10 +607,15 @@ export default function Fitness() {
                 : pageLabels[page]}
             </h1>
           )}
+          {alternate && (!hidden || page === "settings") && (
+            <AlternateDiary
+              raw={alternate}
+              dismiss={page === "settings" ? null : () => hideAlternate(true)}
+            />
+          )}
           {loadError && (
             <div className="notebox alert" role="alert">
-              {conflict ||
-                "Данные не загружены. Запись приостановлена. Проверьте резервные копии."}
+              Данные не загружены. Запись приостановлена. Проверьте резервные копии.
             </div>
           )}
           {active &&
@@ -720,19 +776,19 @@ export default function Fitness() {
             </div>
           )}
           {page === "program" && <Program {...homeProps} />}
+          {page === "settings" && <DraftCopies />}
           {page === "settings" && (
             <Settings
               {...homeProps}
               restore={async (s) => {
                 await queue.current;
-                await writeVault(state, 0, "restore");
-                rev.current = await writeVault(s, rev.current);
+                rev.current = await writeVault(s, rev.current, "current", "", true);
                 pendingSave(null);
                 window.location.reload();
               }}
             />
           )}
-          {page === "coach" && <Trainer {...homeProps} />}
+          {page === "coach" && <Trainer key={today} {...homeProps} />}
           {page === "profile" && (
             <div className="beta-actions">
               <button className="btn" onClick={() => go("program")}>

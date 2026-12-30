@@ -2,8 +2,16 @@ import { buildCatalog } from './catalog';
 import source from './db.json';
 import * as S from './session';
 
-export const catalog = buildCatalog(source);
+// These two floor cooldowns inherited the cardio equipment label for the
+// entire section. Neither requires a cardio machine.
+export const catalog = buildCatalog(source.map(row => {
+  if (![544,548].includes(row[0]) || row[4]!=='Кардио-тренажёр / коврик') return row;
+  const floor = [...row];
+  floor[4] = 'Собственный вес · коврик по желанию';
+  return floor;
+}));
 export const { all, get, search, alternatives } = catalog;
+export const workoutLabel=(sport,place)=>sport==='gym'&&place==='home'?'Дома':sportNames[sport];
 export const sportNames={gym:'Зал',swim:'Плавание',bike:'Велоспорт',ball:'Баскетбол',mixed:'Смешанная'};
 export const gearNames={machine:'Тренажёры',dumbbell:'Гантели',barbell:'Штанга',body:'Свой вес',band:'Резинки',kettlebell:'Гири',trx:'Петли TRX',other:'Другой инвентарь'};
 export const zoneNames={chest:'Грудь',back:'Спина',shoulders:'Плечи',arms:'Руки',abs:'Пресс и кор',glutes:'Ягодицы',legs:'Ноги'};
@@ -31,13 +39,19 @@ export const numSets=w=>w.items.reduce((n,m)=>n+m.sets.length,0);
 export const minutes=seconds=>Math.max(1,Math.round(seconds/60));
 export const freshFilters=()=>({q:'',zone:'',sport:'',gear:'',level:'',section:0,mode:'all',video:false,limit:24,own:false});
 export const storageKey='athletica:athlete:v3';
-export function initial(today){
- const plans={};[0,1,6,2,6,3,4].forEach((n,i)=>{plans[shift(today,i)]=presets[n]});
+export function exampleWeek(today){
+ const plans={};
+ [0,1,6,2,6,3,4].forEach((n,i)=>{plans[shift(today,i)]=presets[n]});
+ return plans;
+}
+// A date opts into the demo week. A first visit, even by a direct link, starts empty.
+export function initial(exampleStart){
+ const plans=exampleStart ? exampleWeek(exampleStart) : {};
  return {prefs:{name:'',goal:'Стать сильнее',onboarded:false,sports:Object.keys(sportNames).filter(k=>k!=='mixed'),gear:Object.keys(gearNames),rest:60,limits:[],food:{},checkins:{}},favorite:[],recent:[],plans,templates:[],active:null,history:[]};
 }
-export function readState(today){
+export function readState(){
  const raw=localStorage.getItem(storageKey);
- if(!raw)return initial(today);
+ if(!raw)return initial();
  const v=JSON.parse(raw);
  if(!v?.plans||!v?.prefs||!Array.isArray(v?.history))throw new Error('Данные не загрузились');
  return v;
@@ -45,7 +59,7 @@ export function readState(today){
 export function complete(state){
  const s=state.active;
  if(!s)return state;
- const result={...S.finish(s),date:s.date,title:s.title,sport:s.sport};
+ const result={...S.finish(s),date:s.date,title:s.title,sport:s.sport,...(s.place?{place:s.place}:{})};
  const sports=new Set(result.items.filter(i=>i.sets.length).map(i=>get(i.id).sport));result.sport=sports.size>1?'mixed':[...sports][0]||s.sport;
  if(!numSets(result))return {...state,active:null};
  return {...state,active:null,history:[result,...state.history.filter(x=>x.id!==result.id)]};

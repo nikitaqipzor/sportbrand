@@ -85,6 +85,13 @@ const shape = z
           q: z.string(),
           answer: z.string(),
           online: z.boolean().optional(),
+          usage: z
+            .object({
+              input: z.number().int().nonnegative(),
+              output: z.number().int().nonnegative(),
+              nanoUSD: z.number().int().nonnegative().nullable(),
+            })
+            .optional(),
           go: z.string().optional(),
           label: z.string().optional(),
         }),
