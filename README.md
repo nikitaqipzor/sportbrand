@@ -2,7 +2,7 @@
 
 Для повседневного использования откройте [веб-версию](source/web-prototype). Она объединяет дневник, персональные программы, планирование, тренировку, библиотеку, аналитику и тренера. Отдельный [мобильный проект](source/mobile-beta-foundation) остаётся основой для Expo и Go.
 
-[Январский аудит и приоритеты](docs/january-audit.md) · [Личный тест на семь дней](TESTING.md) · [Бюджет онлайн-тренера](docs/api-calculator.html)
+[План до релиза](ROADMAP_NEXT.md) · [Январский аудит](docs/january-audit.md) · [Личный тест на семь дней](TESTING.md) · [Бюджет онлайн-тренера](docs/api-calculator.html)
 
 [Перенос данных Xiaomi](docs/xiaomi.md) · [Справочник продуктов](docs/food-catalogue.md) · [Снимки до и после](docs/qa/food-watch-motion.png)
 
@@ -31,7 +31,7 @@ node scripts/server.mjs
 
 - [Что реализовано и проверено](ACTUAL_STATUS.md)
 - [Изменения](CHANGELOG.md)
-- [Следующие задачи](ROADMAP_NEXT.md)
+- [Рабочий план и открытые проверки](PLAN.md)
 - [Технические команды и контракт API](source/web-prototype/README.md)
 - [Дизайн и исторические аудиты](product-materials)
 
