@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { get, initial, stamp } from "./model";
 import { defaults } from "./program";
+import { validWatchValue } from "./wearableData.js";
 const day = z
   .string()
   .regex(/^\d{4}-\d\d-\d\d$/)
@@ -12,6 +13,31 @@ const food = z
   .object({ name: z.string(), ...nutrients, grams: amount })
   .passthrough();
 const strings = z.array(z.string());
+const imported = (metric) =>
+  z
+    .object({
+      value: z.number().refine((v) => validWatchValue(metric, v)),
+      source: z.enum(["mi", "zepp", "csv", "apple"]),
+    })
+    .strict()
+    .optional();
+const watchDay = z
+  .object({
+    sleepMinutes: imported("sleepMinutes"),
+    restingHR: imported("restingHR"),
+    hrv: imported("hrv"),
+    steps: imported("steps"),
+    pulse: z
+      .object({
+        value: z.number().refine((v) => validWatchValue("pulse", v)),
+        source: z.literal("bluetooth"),
+        time: z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/),
+      })
+      .strict()
+      .optional(),
+  })
+  .strict()
+  .refine((entry) => Object.keys(entry).length > 0);
 const profileFields = {
   name: z.string(),
   goal: z.string(),
@@ -120,6 +146,7 @@ const shape = z
           )
           .optional(),
         favoriteFoods: z.array(z.union([z.string(), id])).optional(),
+        watchDays: z.record(day, watchDay).optional(),
         water: z.record(day, z.number().finite().nonnegative()).optional(),
         nutrientGoals: z.object(nutrients).passthrough().optional(),
         proteinGoal: amount,

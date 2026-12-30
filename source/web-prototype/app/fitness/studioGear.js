@@ -25,7 +25,9 @@ const pad = (w, h, d) => new RoundedBoxGeometry(w, h, d, 2, 0.008);
 function bellHandle(horns, width, height, offset, radius) {
   const w = width,
     top = height;
-  const bend = horns ? 0.038 : 0.022;
+  // Keep at least 48 mm of straight horn above the centre of the palm.
+  // A larger bend cuts across the inside of the index finger.
+  const bend = horns ? 0.026 : 0.022;
   const x = w - bend;
   const path = new T.CurvePath();
   let p = V(-0.049, 0.031, 0);
@@ -55,7 +57,7 @@ function bellHandle(horns, width, height, offset, radius) {
   return new T.TubeGeometry(path, 64, radius, 16);
 }
 
-function bell(scene, data, index, handle, horns, { rubber, iron, accent }) {
+function bell(scene, data, index, handle, horns, { rubber, iron, accent }, id) {
   const model = new T.Group();
   const center = data[index].at;
   const width = (handle.b[0] - handle.a[0]) / 2;
@@ -97,7 +99,47 @@ function bell(scene, data, index, handle, horns, { rubber, iron, accent }) {
   part(model, accent, ring(0.024, 0.0018).translate(0, -0.009, 0.102));
   model.position.fromArray(center);
   scene.add(model);
-  return (props) => model.position.fromArray(props[index].at);
+  const rack = [328, 329, 337, 338, 339, 340, 341, 342, 346].includes(id);
+  if (!rack)
+    return {
+      center: model.position,
+      move: (props) => model.position.fromArray(props[index].at),
+    };
+
+  // In the front rack each bell rolls independently about the straight
+  // handle. The bell's local down axis clears the forearm at approximately
+  // 60 degrees to its projection onto the handle's normal plane.
+  // Move the entire casting as a rigid body, leaving the hand IK untouched.
+  const pivot = V(0, height, offset);
+  const rotated = V();
+  function move(props, pose) {
+    const arm = center[0] < 0 && pose?.other ? pose.other : pose;
+    model.position.fromArray(props[index].at);
+    if (!arm) {
+      model.rotation.x = 0;
+      return;
+    }
+    const { hand, elbow, knee } = arm;
+    const raised = hand[1] - elbow[1];
+    const tilt = Math.atan2(hand[2] - elbow[2], raised);
+    // The offset handle sits slightly closer when the elbow flares. Release
+    // smoothly as the arm drops to avoid a flip across atan2's branch cut.
+    const flare = offset
+      ? 0.035 * T.MathUtils.smoothstep(Math.abs(elbow[0] - hand[0]), 0.13, 0.23)
+      : 0;
+    // The snatch passes through a more extended wrist on the turnover.
+    const clearance = Math.PI / 3 + (id === 342 ? 0.018 : 0);
+    const roll = Math.min(0, tilt - clearance + flare);
+    model.rotation.x = roll * T.MathUtils.smoothstep(raised, -0.12, 0.12);
+    // At the bottom of the clean and press, the bell swings in front of
+    // the knee before the handle rises into the rack.
+    if (id === 338)
+      model.rotation.x -=
+        0.8 * (1 - T.MathUtils.smoothstep(hand[1] - knee[1], 0.16, 0.55));
+    rotated.copy(pivot).applyQuaternion(model.quaternion);
+    model.position.add(pivot).sub(rotated);
+  }
+  return { center: model.position, move };
 }
 
 // Local XY is the rolling plane. Two consecutive spokes give the moving
@@ -394,13 +436,14 @@ export function studioGear(scene, id, data, props, palette) {
       handle.b[0] <= handle.a[0]
     )
       continue;
-    updates.push(bell(scene, data, i, handle, horns, palette));
+    updates.push(bell(scene, data, i, handle, horns, palette, id));
     for (let j = i; j < i + count; j++) props[j].visible = false;
   }
   return updates.length
     ? {
-        update(frame) {
-          for (const move of updates) move(frame);
+        bellCenters: updates.map(({ center }) => center),
+        update(frame, pose) {
+          for (const bell of updates) bell.move(frame, pose);
         },
       }
     : null;

@@ -1,0 +1,205 @@
+.fit .food-picker {
+  scroll-margin-top: 12px;
+}
+.food-picker .food-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+.food-search {
+  position: relative;
+}
+.food-search svg {
+  position: absolute;
+  top: 50%;
+  left: 13px;
+  transform: translateY(-50%);
+  color: var(--muted);
+  pointer-events: none;
+}
+.fit .food-search .field {
+  padding-inline-start: 40px;
+}
+.food-scopes {
+  display: grid;
+  grid-template-columns: 0.9fr minmax(max-content, 1.5fr) minmax(
+      max-content,
+      1fr
+    );
+  gap: 3px;
+  padding: 3px;
+  border-radius: 14px;
+  background: var(--bg);
+}
+.fit .food-scopes button {
+  min-height: 40px;
+  padding: 6px clamp(6px, 2.5vw, 19px);
+  border-radius: 11px;
+  font-weight: 550;
+  font-size: 0.86rem;
+  color: var(--muted);
+}
+.fit .food-scopes button[aria-pressed="true"] {
+  background: var(--mint);
+  color: var(--green);
+}
+.food-controls,
+.food-product {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.fit .food-controls select.field {
+  flex: 1;
+  min-height: 42px;
+  padding: 8px;
+  font-size: 0.92rem;
+  text-overflow: ellipsis;
+}
+.fit .food-controls button {
+  display: flex;
+  min-height: 42px;
+  justify-content: center;
+  gap: 4px;
+  align-items: center;
+  color: var(--green);
+  font-size: 0.875rem;
+  font-weight: 600;
+  flex: none;
+  padding: 4px;
+}
+.fit .food-controls button[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+.food-results {
+  max-height: 172px;
+  overflow: auto;
+  scrollbar-width: thin;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 3px;
+}
+.food-results > small {
+  display: block;
+  padding: 4px 10px;
+}
+.fit .food-results button {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  text-align: left;
+  font-size: 0.93rem;
+  min-height: 46px;
+  padding: 9px 10px;
+  color: var(--ink);
+  border-radius: 11px;
+}
+.food-results button small {
+  margin-inline-start: auto;
+  flex-shrink: 0;
+  font-size: 0.76rem;
+}
+.fit .food-results button[aria-pressed="true"] {
+  background: var(--mint);
+  color: var(--green);
+  font-weight: 600;
+}
+.fit .food-results button:focus-visible {
+  outline-offset: -3px;
+}
+.fit .food-product {
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+}
+.fit .food-product h3 {
+  margin-bottom: 3px;
+}
+.fit .food-product a {
+  color: var(--green);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.fit .food-product .iconbtn {
+  border: 1px solid var(--line);
+  min-width: 44px;
+}
+.fit .food-product .iconbtn[aria-pressed="true"] {
+  background: var(--mint);
+}
+.food-weight {
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.food-weight .sp-item {
+  flex: 1 1 130px;
+}
+.food-sizes {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  max-width: 100%;
+}
+.fit .food-sizes button {
+  color: var(--green);
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  font-size: 0.83rem;
+  font-weight: 550;
+  padding: 8px 10px;
+  min-height: 44px;
+}
+.food-values,
+.food-empty {
+  display: grid;
+  gap: 10px;
+  border-radius: 15px;
+  padding: 14px;
+  background: var(--mint);
+  font-size: 0.925rem;
+  font-variant-numeric: tabular-nums;
+}
+.food-values .split {
+  flex-wrap: wrap;
+}
+.food-values .split strong {
+  font-size: 1.13rem;
+}
+.food-macros {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.food-macros b {
+  display: block;
+  margin-top: 3px;
+}
+.food-empty .textlink {
+  justify-self: start;
+  padding-left: 0;
+}
+@media (min-width: 560px) {
+  .food-scopes {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (max-width: 380px) {
+  .fit .food-scopes button {
+    padding-inline: 6px;
+    font-size: 0.81rem;
+  }
+  .fit .food-product h3 {
+    font-size: 1rem;
+  }
+  .fit .food-picker .sp-actions > .btn {
+    padding-inline: 10px;
+    font-size: 0.89rem;
+  }
+  .fit .food-sizes button {
+    font-size: 0.8rem;
+    padding-inline: 9px;
+  }
+}

@@ -906,7 +906,7 @@ export function mount(
       );
     }
     ropes?.update(p.props);
-    gear?.update(p.props);
+    gear?.update(p.props, p);
     for (let i = 0; i < props.length; i++) {
       const o = props[i],
         info = gripPart(id, p, i);
@@ -955,7 +955,7 @@ export function mount(
     const usableHeight = Math.max(h * 0.65, h - header);
     const focusView =
       typeof detail === "string"
-        ? detailView(p, primary, detail, athlete?.gripSide, id)
+        ? detailView(p, primary, detail, athlete?.gripSide, id, gear?.bellCenters)
         : null;
     const span = focusView
       ? (Math.max(0.88, h / w) * focusView.width) / zoom

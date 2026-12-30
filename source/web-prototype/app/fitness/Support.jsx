@@ -7,6 +7,7 @@ import {
   Timer, Trash2, Utensils, WalletCards, Watch, Waves, X,
 } from "lucide-react";
 import "./support.css";
+import Devices, {WatchDay} from "./Wearables";
 import {shift,stamp} from './model';
 import {FoodPicker,Water,Trends} from './JournalPanels';
 import {mealKinds,ratings,readiness,repeatDay} from './journalTools';
@@ -127,6 +128,7 @@ function Rating({title,first,last,value,onChange}){
 }
 
 function Wellness({prefs,today,update,history,navigate}){
+  const sleep=prefs.watchDays?.[today]?.sleepMinutes?.value;
   const records=prefs.checkins||{}, saved=records[today];
   const [form,setForm]=useState(saved||blankDay);
   const [editing,setEditing]=useState(!saved);
@@ -153,6 +155,7 @@ function Wellness({prefs,today,update,history,navigate}){
     {entry.note && <p className="muted">{entry.note}</p>}
   </div>;
   return <>
+    <WatchDay prefs={prefs} today={today} navigate={navigate}/>
     <section className="surface stack">
       <div className="split">{sectionTitle(today===stamp()?'Сегодня':'Запись за день')}<span className="meta">{dateLabel(today)}</span></div>
       {!editing && saved ? <>
@@ -175,6 +178,7 @@ function Wellness({prefs,today,update,history,navigate}){
         <label className="sp-item">Сколько часов вы спали?
           <input className="field" inputMode="decimal" placeholder="Например, 7,5" value={form.sleep} onChange={e=>setForm({...form,sleep:e.target.value})}/>
         </label>
+        {sleep!=null&&<button className="textlink" type="button" onClick={()=>setForm({...form,sleep:Math.round(sleep/60*100)/100})}>Взять сон с часов · {Math.floor(sleep/60)} ч {sleep%60} мин</button>}
         <Rating title="Энергия" first="Мало сил" last="Много сил" value={form.energy} onChange={energy=>setForm({...form,energy})}/>
         <Rating title="Восстановление" first="Есть усталость" last="Полное" value={form.recovery} onChange={recovery=>setForm({...form,recovery})}/>
         <details><summary>Качество сна, стресс и усталость</summary>
@@ -308,17 +312,16 @@ function Coach({prefs,plans,today,history,navigate,active}){
   </section>
 }
 
-function Info({page,navigate}) {
-  const devices=page==='devices', Icon=devices?Watch:WalletCards;
+function Info({navigate}) {
   return <section className="surface stack">
-    <span className="sp-avatar"><Icon size={24}/></span>
-    {sectionTitle(devices?'Нет подключённых устройств':'Свободный доступ')}
-    <p className="muted">{devices?'Синхронизация с часами и датчиками пока недоступна. Сон, энергию и восстановление можно отмечать вручную.':'Все разделы этой версии доступны без оплаты. Подключение подписки и автоматические списания не предусмотрены.'}</p>
-    <button className="btn soft" onClick={()=>navigate(devices?'wellness':'profile')}>{devices?'Отметить самочувствие':'К профилю'}</button>
+    <span className="sp-avatar"><WalletCards size={24}/></span>
+    {sectionTitle('Свободный доступ')}
+    <p className="muted">Все разделы этой версии доступны без оплаты. Подключение подписки и автоматические списания не предусмотрены.</p>
+    <button className="btn soft" onClick={()=>navigate('profile')}>К профилю</button>
   </section>
 }
 
-export default function Support({page,prefs,update,navigate,back,plans={},today,history=[],active}){
-  const Screen=({profile:Profile,coach:Coach,wellness:Wellness,nutrition:Nutrition,setup:Setup,devices:Info,subscription:Info})[page];
-  return <div className="support stack">{Screen && <Screen key={page+today} {...{page,prefs,update,navigate,back,plans,today,history,active}}/>}</div>
+export default function Support({page,prefs,update,navigate,showDay,back,plans={},today,history=[],active}){
+  const Screen=({profile:Profile,coach:Coach,wellness:Wellness,nutrition:Nutrition,setup:Setup,devices:Devices,subscription:Info})[page];
+  return <div className="support stack">{Screen && <Screen key={page+today} {...{page,prefs,update,navigate,showDay,back,plans,today,history,active}}/>}</div>
 }

@@ -1,0 +1,4 @@
+uid,did,tag,key,time,last_modify,metric,value
+demo,example,days,watch_steps_report,1798520400,1798520520,0,"{""timezone"":12,""steps"":7300}"
+demo,example,days,watch_hrm_report,1798520400,1798520520,0,"{""timezone"":12,""rhr_avg"":58,""avg_hrm"":83}"
+demo,example,days,watch_sleep_report,1798520400,1798520520,0,"{""timezone"":12,""wake_up_time"":1798520400,""sleep_deep_duration"":75,""sleep_light_duration"":295,""sleep_rem_duration"":85}"

@@ -21,7 +21,7 @@ const focusAreas = {
   forearm: ["elbow", "hand", 0.48, 0.67, true],
 };
 
-export function detailView(p, primary, mode, gripSide, id) {
+export function detailView(p, primary, mode, gripSide, id, bellCenters) {
   const side = gripSide || 1;
   function joint(name, one) {
     const a = p[name];
@@ -35,6 +35,16 @@ export function detailView(p, primary, mode, gripSide, id) {
     return side === 1 ? new Vector3(...a) : new Vector3(-b[0], b[1], b[2]);
   }
   if (mode === "hand" && gripSide) {
+    // The cast rolls around the grip. Track its actual centre, not the old
+    // placeholder sphere. Fixed framing keeps the shot steady through a rep.
+    if (bellCenters?.length) {
+      const horns = [327, 330, 331, 332, 333].includes(id);
+      const cast = bellCenters[gripSide === -1 ? 1 : 0] ?? bellCenters[0];
+      return {
+        center: joint("hand", !horns).lerp(cast, 0.51),
+        width: horns ? 0.48 : 0.505,
+      };
+    }
     if ([19, 327, 330, 331, 332, 333].includes(id))
       return { center: joint("hand", false), width: 0.4 };
     return {

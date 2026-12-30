@@ -6,7 +6,9 @@
     "protein": 31,
     "fat": 3.6,
     "carbs": 0,
-    "grams": 150
+    "grams": 150,
+    "group": "meat",
+    "aliases": "курица филе куриное"
   },
   {
     "id": "turkey-breast",
@@ -15,7 +17,9 @@
     "protein": 29,
     "fat": 1.6,
     "carbs": 0,
-    "grams": 150
+    "grams": 150,
+    "group": "meat",
+    "aliases": "индейка грудка"
   },
   {
     "id": "salmon",
@@ -24,7 +28,9 @@
     "protein": 20,
     "fat": 13,
     "carbs": 0,
-    "grams": 150
+    "grams": 150,
+    "group": "fish",
+    "aliases": "семга"
   },
   {
     "id": "egg",
@@ -33,7 +39,9 @@
     "protein": 12.6,
     "fat": 9.5,
     "carbs": 0.7,
-    "grams": 55
+    "grams": 55,
+    "group": "eggs",
+    "aliases": "яйца"
   },
   {
     "id": "cottage-cheese-5",
@@ -42,7 +50,8 @@
     "protein": 17,
     "fat": 5,
     "carbs": 1.8,
-    "grams": 200
+    "grams": 200,
+    "group": "dairy"
   },
   {
     "id": "greek-yogurt",
@@ -51,7 +60,8 @@
     "protein": 9.9,
     "fat": 2,
     "carbs": 3.9,
-    "grams": 200
+    "grams": 200,
+    "group": "dairy"
   },
   {
     "id": "oats-dry",
@@ -60,7 +70,9 @@
     "protein": 13.2,
     "fat": 6.5,
     "carbs": 67.7,
-    "grams": 80
+    "grams": 80,
+    "group": "grains",
+    "aliases": "овсянка сухая геркулес"
   },
   {
     "id": "rice-cooked",
@@ -69,7 +81,9 @@
     "protein": 2.7,
     "fat": 0.3,
     "carbs": 28.2,
-    "grams": 200
+    "grams": 200,
+    "group": "grains",
+    "aliases": "готовый"
   },
   {
     "id": "buckwheat-cooked",
@@ -78,7 +92,9 @@
     "protein": 4.2,
     "fat": 1.1,
     "carbs": 21.3,
-    "grams": 200
+    "grams": 200,
+    "group": "grains",
+    "aliases": "гречневая крупа греча готовая"
   },
   {
     "id": "pasta-cooked",
@@ -87,7 +103,9 @@
     "protein": 5.8,
     "fat": 0.9,
     "carbs": 30.9,
-    "grams": 200
+    "grams": 200,
+    "group": "grains",
+    "aliases": "паста спагетти готовые"
   },
   {
     "id": "potato-boiled",
@@ -96,7 +114,9 @@
     "protein": 1.9,
     "fat": 0.1,
     "carbs": 20.1,
-    "grams": 250
+    "grams": 250,
+    "group": "vegetables",
+    "aliases": "картошка"
   },
   {
     "id": "banana",
@@ -105,7 +125,9 @@
     "protein": 1.1,
     "fat": 0.3,
     "carbs": 22.8,
-    "grams": 120
+    "grams": 120,
+    "group": "fruit",
+    "aliases": "бананы"
   },
   {
     "id": "apple",
@@ -114,7 +136,9 @@
     "protein": 0.3,
     "fat": 0.2,
     "carbs": 13.8,
-    "grams": 180
+    "grams": 180,
+    "group": "fruit",
+    "aliases": "яблоки"
   },
   {
     "id": "avocado",
@@ -123,7 +147,8 @@
     "protein": 2,
     "fat": 14.7,
     "carbs": 8.5,
-    "grams": 100
+    "grams": 100,
+    "group": "fruit"
   },
   {
     "id": "olive-oil",
@@ -132,7 +157,8 @@
     "protein": 0,
     "fat": 100,
     "carbs": 0,
-    "grams": 10
+    "grams": 10,
+    "group": "fats"
   },
   {
     "id": "almonds",
@@ -141,7 +167,8 @@
     "protein": 21.2,
     "fat": 49.9,
     "carbs": 21.6,
-    "grams": 30
+    "grams": 30,
+    "group": "nuts"
   },
   {
     "id": "wholegrain-bread",
@@ -150,7 +177,8 @@
     "protein": 13,
     "fat": 4.2,
     "carbs": 41,
-    "grams": 60
+    "grams": 60,
+    "group": "bakery"
   },
   {
     "id": "milk-2",
@@ -159,7 +187,8 @@
     "protein": 3.3,
     "fat": 2,
     "carbs": 4.8,
-    "grams": 250
+    "grams": 250,
+    "group": "dairy"
   },
   {
     "id": "whey-protein",
@@ -168,7 +197,9 @@
     "protein": 78,
     "fat": 6,
     "carbs": 8,
-    "grams": 30
+    "grams": 30,
+    "group": "dairy",
+    "aliases": "белок whey"
   },
   {
     "id": "syrniki",
@@ -177,6 +208,8 @@
     "protein": 14,
     "fat": 10,
     "carbs": 18,
-    "grams": 200
+    "grams": 200,
+    "group": "sweets",
+    "aliases": "творожники"
   }
 ]

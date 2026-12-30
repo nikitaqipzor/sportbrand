@@ -1,76 +1,8 @@
 import {useState} from 'react';
-import {Bookmark} from 'lucide-react';
-import foods from './foods.json';
+export {FoodPicker} from './foodPicker';
 import {shift,format} from './model';
-import {fmt,foodText,nutrients,totals,parseNutrients} from './journal';
-import {portion,recipe,readiness,ratings} from './journalTools';
-
-export function FoodPicker({prefs,update,select,fields:Fields}){
- const [query,search]=useState(''),[selected,choose]=useState(foods[0].id),[grams,weigh]=useState('100');
- const [draft,edit]=useState({}),[rows,change]=useState([]),[name,title]=useState(''),[yieldGrams,output]=useState('');
- const [only,filter]=useState(false),[error,fail]=useState(''),[notice,notify]=useState('');
- const pantry=prefs.pantry||[],favs=prefs.favoriteFoods||[];
- const matches=[...pantry,...foods].filter(f=>(!only||favs.includes(f.id))&&f.name.toLowerCase().includes(query.trim().toLowerCase()));
- const current=matches.find(f=>f.id===selected)||matches[0];
- const fav=current&&favs.includes(current.id);
- function act(fn){
-   fail('');notify('');
-   try{fn()}catch(e){fail(e.message)}
- }
- function store(food){
-   const id=crypto.randomUUID();
-   update({pantry:[{...food,id},...pantry]});
-   choose(id);weigh(String(food.grams||100));search('');filter(false);notify('Сохранено в списке продуктов');
- }
- let amount;
- if(current){
-  try{amount=portion(current,grams)}catch{amount=null}
- }
- return <details>
-   <summary>Продукты и рецепты</summary>
-   <div className="stack">
-     <div className="sp-actions">
-       <input type="search" className="field" aria-label="Поиск продуктов" placeholder="Найти продукт или рецепт" value={query} onChange={e=>search(e.target.value)}/>
-       <button className={'pill'+(only?' on':'')} aria-pressed={only} onClick={()=>filter(!only)}>Избранное · {favs.length}</button>
-     </div>
-     {current?<><div className="sp-actions">
-       <select className="field" aria-label="Продукт" value={current.id} onChange={e=>{choose(e.target.value);weigh('100');notify('')}}>
-         {matches.map(f=><option key={f.id} value={f.id}>{f.name}</option>)}
-       </select>
-       <button className="iconbtn" aria-label={fav?'Убрать продукт из избранного':'В избранные продукты'} aria-pressed={fav} onClick={()=>update({favoriteFoods:fav?favs.filter(id=>id!==current.id):[...favs,current.id]})}><Bookmark fill={fav?'currentColor':'none'}/></button>
-     </div>
-     {current.ingredients&&<p className="meta">{current.ingredients.map(x=>x.name+' '+fmt(x.grams)+' г').join(', ')} · Выход {fmt(current.grams)} г</p>}
-     <label className="sp-item">Масса порции, г<input className="field" inputMode="decimal" value={grams} onChange={e=>weigh(e.target.value)}/></label>
-     <p className="meta">{amount?foodText([amount]):'Укажите массу порции'}</p>
-     <div className="sp-actions">
-       <button className="btn soft" disabled={!amount} onClick={()=>select(amount)}>Внести в форму</button>
-       <button className="btn ghost" disabled={!amount} onClick={()=>act(()=>change([...rows,amount]))}>В рецепт</button>
-     </div>
-     </>:<p className="meta">Совпадений нет. Снимите фильтр или добавьте свой продукт.</p>}
-     <p className="meta">Значения примерные. В основе каталога 20 продуктов из справочника aisportchat (миграция 000009). Сверяйте данные с упаковкой.</p>
-     {rows.length>0&&<div className="stack notebox">
-       <b>Состав рецепта</b>
-       {rows.map((row,i)=><div className="split" key={i}>{row.name} · {fmt(row.grams)} г
-         <button className="textlink" onClick={()=>change(rows.filter((_,n)=>n!==i))}>Убрать</button></div>)}
-       <label className="sp-item">Название рецепта<input className="field" value={name} maxLength={60} onChange={e=>title(e.target.value)}/></label>
-       <label className="sp-item">Выход готового блюда, г<input className="field" inputMode="decimal" value={yieldGrams} placeholder={String(rows.reduce((n,r)=>n+r.grams,0))} onChange={e=>output(e.target.value)}/></label>
-       <p className="meta">Если не указан выход, берём массу ингредиентов. Учитываем только показатели, известные для всех ингредиентов.</p>
-       <button className="btn" onClick={()=>act(()=>{store(recipe(name,rows,yieldGrams));change([]);title('');output('')})}>Сохранить рецепт</button>
-     </div>}
-     <details><summary>Свой продукт</summary><div className="stack">
-       <label className="sp-item">Название продукта<input className="field" maxLength={60} value={draft.name||''} onChange={e=>edit({...draft,name:e.target.value})}/></label>
-       <p className="meta">Пищевая ценность на 100 г</p>
-       <Fields prefix="На 100 г · " draft={draft} update={edit}/>
-       <button className="btn soft" onClick={()=>act(()=>{
-         if(!draft.name?.trim())throw Error('Укажите название продукта.');
-         store({...parseNutrients(draft),name:draft.name.trim()});edit({});
-       })}>Сохранить продукт</button>
-     </div></details>
-     {error&&<p className="sp-error" role="alert">{error}</p>}
-     {notice&&<p className="meta" role="status">{notice}</p>}
-   </div>
- </details>;
-}
+import {fmt,nutrients,totals} from './journal';
+import {readiness,ratings} from './journalTools';
 
 export function Water({prefs,update,today}){
  const water=prefs.water||{},value=water[today]||0;
@@ -89,13 +21,23 @@ export function Water({prefs,update,today}){
 
 export function Trends({prefs,today,history=[],wellness=false}){
  const [length,setLength]=useState(7);
- const metrics=wellness?[['score','Самооценка','из 100'],['sleep','Сон','ч'],['energy','Энергия','из 5'],['recovery','Восстановление','из 5'],...Object.entries(ratings).map(([k,label])=>[k,label,'из 5'])]:[...nutrients,['water','Вода','мл']];
- const [key,choose]=useState(wellness?'score':'kcal');
+ const metrics=wellness?[['score','Самооценка','из 100'],['sleep','Сон','ч'],['sleepMinutes','Сон с часов','мин'],['restingHR','Пульс покоя','уд/мин'],['steps','Шаги','шагов'],['hrv','ВСР · SDNN','мс'],['pulse','Замер пульса','уд/мин'],['energy','Энергия','из 5'],['recovery','Восстановление','из 5'],...Object.entries(ratings).map(([k,label])=>[k,label,'из 5'])]:[...nutrients,['water','Вода','мл']];
+ const watchKeys=['sleepMinutes','steps','restingHR','hrv','pulse'];
+ const [key,choose]=useState(()=>{
+   if(!wellness)return 'kcal';
+   const week=Array.from({length:7},(_,i)=>shift(today,-i));
+   if(week.some(date=>readiness(prefs.checkins?.[date])))return 'score';
+   for(const date of week){
+     const metric=watchKeys.find(k=>prefs.watchDays?.[date]?.[k]);
+     if(metric)return metric;
+   }
+   return 'score';
+ });
  const [,label,unit]=metrics.find(([k])=>k===key);
  const data=Array.from({length},(_,i)=>{
    const date=shift(today,i-length+1),day=prefs.checkins?.[date];
    const total=totals(prefs.food?.[date]||[])[key];
-   const value=wellness?(key==='score'?readiness(day)?.score:day?.[key]):key==='water'?prefs.water?.[date]:total?.value;
+   const value=wellness?(key==='score'?readiness(day)?.score:watchKeys.includes(key)?prefs.watchDays?.[date]?.[key]?.value:day?.[key]):key==='water'?prefs.water?.[date]:total?.value;
    const duration=history.filter(x=>x.date===date).reduce((n,x)=>n+x.duration,0);
    return {date,value,partial:total?.missing>0,minutes:Math.round(duration/60)};
  });

@@ -41,7 +41,14 @@ export function bindShoulders(geometry, bones) {
     if (!affected) continue;
     if (amount > 0) {
       const t = (x - 0.203) * 0.657 - (y - 0.526) * 0.754;
-      const ramp = smoothstep(x + 0.1 * (y - 0.526), 0.145, 0.277);
+      // The skin spans a wider swath under the armpit than across the cap.
+      // A narrow ramp here pulls the inner arm into long strips on a reach.
+      const cap = smoothstep(y, 0.4, 0.47);
+      const ramp = smoothstep(
+        x + 0.1 * (y - 0.526),
+        lerp(0.12, 0.145, cap),
+        lerp(0.3, 0.277, cap),
+      );
       const blend =
         0.9 * smoothstep(y, 0.31, 0.36) * (1 - smoothstep(x, 0.31, 0.37));
       const total = lerp(amount, ramp, blend);
@@ -49,7 +56,9 @@ export function bindShoulders(geometry, bones) {
       if (original > 0)
         for (const [b, w] of items) items.set(b, (w * (1 - total)) / original);
       else add(ids.torso, 1 - total);
-      const distal = smoothstep(t, 0.057, 0.225);
+      // Keep the first 60 mm on the girdle. A wider overlap at the
+      // proximal end collapses during the swimmer’s returning arm twist.
+      const distal = smoothstep(t, 0.06, 0.22);
       add(arm, total * distal);
       add(joint, total * (1 - distal));
     }
@@ -98,6 +107,19 @@ export function supportShoulder(
   const twist = new Quaternion().setFromRotationMatrix(upper.world).normalize();
   // Fade out the twist near the ambiguity between clockwise and anticlockwise.
   swing.slerp(twist, 0.12 * smoothstep(Math.abs(twist.dot(swing)), 0, 0.32));
+  // The outer deltoid follows the arm, but the inner shoulder blends into
+  // the thorax. Ease a fraction of the swing back towards the chest frame,
+  // fading out where the choice of rotation axis becomes ambiguous.
+  const roll = 0.16 * up * smoothstep(Math.abs(swing.dot(rotation)), 0, 0.36);
+  swing.slerp(rotation, roll);
+  // In the eased frame, map just the humerus axis to the measured segment.
+  // The two perpendicular directions retain their width. Compute this before
+  // the temporal limiter so dragging the timeline cannot shear the joint.
+  const correction = dir
+    .clone()
+    .applyQuaternion(swing.clone().invert())
+    .divideScalar(upper.length)
+    .sub(axis);
   if (collar.rotation && dt <= 0.12)
     swing.copy(collar.rotation.rotateTowards(swing, dt * 12));
   collar.rotation = swing;
@@ -106,14 +128,13 @@ export function supportShoulder(
     swing,
     new Vector3(1, 1, 1),
   );
-  // Shorten along the humerus only. Keep the original collar bind transform
-  // so the elbow, hand, overlay and measured pose use their own landmarks.
-  const stretch = dir.length() / upper.length - 1;
+  // I + correction * axis^T, stored column-major. This only modifies the
+  // existing collar influence. The hand, elbow and measured pose are intact.
   const adjust = new Matrix4();
   for (let i = 0; i < 3; i++)
     for (let j = 0; j < 3; j++)
       adjust.elements[4 * i + j] +=
-        stretch * axis.getComponent(i) * axis.getComponent(j);
+        axis.getComponent(i) * correction.getComponent(j);
   const offset = collar.origin.clone().sub(upper.origin);
   collar.world
     .multiply(adjust)
@@ -121,8 +142,8 @@ export function supportShoulder(
   return up;
 }
 
-// Blend the trapezius up into the elevated clavicle and allow the inner
-// deltoid to compress against the upper arm at the top of a reach.
+// Clavicle translation already lifts the cap. Add a small trapezius rise
+// and round the anterior/posterior deltoid as the arm approaches overhead.
 export function shoulderShapes(geometry) {
   const { position, normal } = geometry.attributes;
   geometry.morphTargetsRelative = true;
@@ -142,12 +163,36 @@ export function shoulderShapes(geometry) {
         smoothstep(x, 0.211, 0.28) *
         (1 - smoothstep(x, 0.295, 0.394)) *
         smoothstep(y, 0.38, 0.526);
+      // Compress the anterior edge beside the raised arm, independently
+      // of the trapezius slope toward the neck.
+      const crest =
+        smoothstep(x, 0.214, 0.266) *
+        (1 - smoothstep(x, 0.27, 0.32)) *
+        smoothstep(y, 0.456, 0.555) *
+        smoothstep(z, -0.072, 0.042);
+      const slope =
+        smoothstep(x, 0.063, 0.133) *
+        (1 - smoothstep(x, 0.133, 0.218)) *
+        smoothstep(y, 0.46, 0.57) *
+        (1 - smoothstep(y, 0.605, 0.63));
+      // Restore the rounded transition from the anterior deltoid to the
+      // upper arm instead of leaving an abrupt edge at its insertion.
+      const insertion =
+        smoothstep(x, 0.25, 0.305) *
+        (1 - smoothstep(x, 0.315, 0.385)) *
+        smoothstep(y, 0.372, 0.447) *
+        (1 - smoothstep(y, 0.487, 0.567)) *
+        smoothstep(z, -0.032, 0.05);
       shape.setXYZ(
         i,
         s *
           ((0.008 + 0.014 * smoothstep(x, 0.145, 0.224)) * trap - 0.009 * cap),
-        0.032 * trap - 0.014 * cap,
-        -0.08 * z * cap,
+        0.007 * trap -
+          0.005 * cap +
+          0.008 * slope -
+          0.022 * crest +
+          0.01 * insertion,
+        0.06 * z * cap + 0.012 * insertion,
       );
     }
     return shape;

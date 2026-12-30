@@ -4,6 +4,8 @@
 
 [Январский аудит и приоритеты](docs/january-audit.md) · [Личный тест на семь дней](TESTING.md) · [Бюджет онлайн-тренера](docs/api-calculator.html)
 
+[Перенос данных Xiaomi](docs/xiaomi.md) · [Справочник продуктов](docs/food-catalogue.md) · [Снимки до и после](docs/qa/food-watch-motion.png)
+
 ## Запуск в Windows
 
 В этой рабочей копии зависимости уже установлены. В PowerShell из корня с Node.js 24 выполните

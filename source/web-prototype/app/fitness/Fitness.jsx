@@ -294,7 +294,7 @@ export default function Fitness() {
   }
   function visit(k) {
     if (k !== page) {
-      route.current.push({ page, scroll: window.scrollY, purpose });
+      route.current.push({ page, scroll: window.scrollY, purpose, journalDay });
       setPage(k);
     }
     setPopup("");
@@ -335,6 +335,7 @@ export default function Fitness() {
       if (purpose?.from) choose(purpose.from);
       setPurpose(old.purpose || null);
     }
+    journalDate(old.journalDay && old.journalDay <= today ? old.journalDay : "");
     pos.current = old.scroll;
     setPage(old.page);
   }
@@ -823,15 +824,19 @@ export default function Fitness() {
           ].includes(page) && (
             <>
               <Support
-                key={journalDay || today}
+                key={page === "devices" ? today : journalDay || today}
                 {...{
                   page,
                   prefs,
                   update: (patch) => update({ prefs: { ...prefs, ...patch } }),
                   navigate: go,
+                  showDay: (d) => {
+                    go("wellness");
+                    journalDate(d === today ? "" : d);
+                  },
                   back,
                   plans,
-                  today: journalDay || today,
+                  today: page === "devices" ? today : journalDay || today,
                   history,
                   active,
                 }}
